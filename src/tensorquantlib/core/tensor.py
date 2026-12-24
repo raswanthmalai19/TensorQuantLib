@@ -575,7 +575,8 @@ def tensor_sum(
     a: Tensor, axis: Union[int, tuple[int, ...]] | None = None, keepdims: bool = False
 ) -> Tensor:
     """Sum: z = sum(a, axis)."""
-    out_data = a.data.sum(axis=axis, keepdims=keepdims)
+    # numpy's overloads want a literal keepdims
+    out_data: Any = cast(Any, a.data).sum(axis=axis, keepdims=keepdims)
     out = Tensor(out_data, _children=(a,), _op="sum")
     out.requires_grad = a.requires_grad
 
@@ -604,7 +605,7 @@ def tensor_mean(
     a: Tensor, axis: Union[int, tuple[int, ...]] | None = None, keepdims: bool = False
 ) -> Tensor:
     """Mean: z = mean(a, axis)."""
-    out_data = a.data.mean(axis=axis, keepdims=keepdims)
+    out_data: Any = cast(Any, a.data).mean(axis=axis, keepdims=keepdims)
     out = Tensor(out_data, _children=(a,), _op="mean")
     out.requires_grad = a.requires_grad
 

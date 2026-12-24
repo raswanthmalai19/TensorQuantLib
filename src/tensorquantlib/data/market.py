@@ -6,10 +6,12 @@ dependency installable via ``pip install tensorquantlib[data]``.
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 
 
-def _import_yfinance():
+def _import_yfinance() -> Any:
     """Lazy import of yfinance with a helpful error message."""
     try:
         import yfinance as yf
@@ -43,7 +45,7 @@ def get_stock_price(ticker: str) -> float:
     return float(hist["Close"].iloc[-1])
 
 
-def get_historical_prices(ticker: str, start: str, end: str) -> dict:
+def get_historical_prices(ticker: str, start: str, end: str) -> dict[str, np.ndarray]:
     """Fetch historical OHLCV data.
 
     Parameters
@@ -76,7 +78,7 @@ def get_historical_prices(ticker: str, start: str, end: str) -> dict:
     }
 
 
-def get_options_chain(ticker: str, expiry: str | None = None) -> dict:
+def get_options_chain(ticker: str, expiry: str | None = None) -> dict[str, dict[str, np.ndarray]]:
     """Fetch options chain data.
 
     Parameters
@@ -102,7 +104,7 @@ def get_options_chain(ticker: str, expiry: str | None = None) -> dict:
         expiry = expiries[0]
     chain = t.option_chain(expiry)
 
-    def _extract(df):
+    def _extract(df: Any) -> dict[str, np.ndarray]:
         cols = ["strike", "lastPrice", "bid", "ask", "impliedVolatility", "volume", "openInterest"]
         return {c: df[c].to_numpy() for c in cols if c in df.columns}
 

@@ -100,7 +100,10 @@ jobs:
           pip install -e ".[dev]" pip-audit
 
       - name: Audit dependencies
-        run: pip-audit --strict --desc
+        # CVE-2026-137940: every pillow release is affected and none fixes it yet. pillow
+        # only comes in with matplotlib, and nothing here uses ImageMath. Remove this
+        # once a fixed release is out.
+        run: pip-audit --strict --desc --ignore-vuln CVE-2026-137940 --ignore-vuln GHSA-rr9w-vmjp-9cg9
 
   build:
     name: Build & Verify Package

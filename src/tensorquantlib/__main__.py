@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+from typing import cast
 
 
 def _print_table(rows: list[tuple[str, str]]) -> None:
@@ -102,18 +103,21 @@ def cmd_american(args: argparse.Namespace) -> None:
     """American option pricing via Longstaff-Schwartz LSM."""
     from tensorquantlib.finance.american import american_option_lsm
 
-    price, stderr = american_option_lsm(
-        args.S,
-        args.K,
-        args.T,
-        args.r,
-        args.sigma,
-        q=args.q,
-        option_type=args.type,
-        n_paths=args.paths,
-        n_steps=args.steps,
-        seed=args.seed,
-        return_stderr=True,
+    price, stderr = cast(
+        tuple[float, float],
+        american_option_lsm(
+            args.S,
+            args.K,
+            args.T,
+            args.r,
+            args.sigma,
+            q=args.q,
+            option_type=args.type,
+            n_paths=args.paths,
+            n_steps=args.steps,
+            seed=args.seed,
+            return_stderr=True,
+        ),
     )
     print(f"\nAmerican LSM {args.type.upper()}")
     _print_table(
@@ -152,19 +156,22 @@ def cmd_asian(args: argparse.Namespace) -> None:
     """Asian option pricing."""
     from tensorquantlib.finance.exotics import asian_geometric_price, asian_price_mc
 
-    price_mc, stderr = asian_price_mc(
-        args.S,
-        args.K,
-        args.T,
-        args.r,
-        args.sigma,
-        q=args.q,
-        option_type=args.type,
-        average_type=args.avg,
-        n_paths=args.paths,
-        n_steps=args.steps,
-        seed=args.seed,
-        return_stderr=True,
+    price_mc, stderr = cast(
+        tuple[float, float],
+        asian_price_mc(
+            args.S,
+            args.K,
+            args.T,
+            args.r,
+            args.sigma,
+            q=args.q,
+            option_type=args.type,
+            average_type=args.avg,
+            n_paths=args.paths,
+            n_steps=args.steps,
+            seed=args.seed,
+            return_stderr=True,
+        ),
     )
     print(f"\nAsian {args.avg.capitalize()} Average {args.type.upper()}")
     _print_table(
@@ -198,20 +205,23 @@ def cmd_barrier(args: argparse.Namespace) -> None:
         )
     except Exception:
         analytic = float("nan")
-    mc, stderr = barrier_price_mc(
-        args.S,
-        args.K,
-        args.T,
-        args.r,
-        args.sigma,
-        args.barrier,
-        args.barrier_type,
-        q=args.q,
-        option_type=args.type,
-        n_paths=args.paths,
-        n_steps=args.steps,
-        seed=args.seed,
-        return_stderr=True,
+    mc, stderr = cast(
+        tuple[float, float],
+        barrier_price_mc(
+            args.S,
+            args.K,
+            args.T,
+            args.r,
+            args.sigma,
+            args.barrier,
+            args.barrier_type,
+            q=args.q,
+            option_type=args.type,
+            n_paths=args.paths,
+            n_steps=args.steps,
+            seed=args.seed,
+            return_stderr=True,
+        ),
     )
     print(f"\nBarrier Option [{args.barrier_type}] {args.type.upper()}")
     _print_table(

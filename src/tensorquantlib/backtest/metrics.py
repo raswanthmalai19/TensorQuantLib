@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 if TYPE_CHECKING:
-    pass
+    from tensorquantlib.backtest.strategy import Trade
 
 
 def sharpe_ratio(returns: np.ndarray, rf: float = 0.0, periods_per_year: int = 252) -> float:
@@ -204,7 +204,7 @@ def information_ratio(
     return float(np.mean(active) / std * np.sqrt(periods_per_year))
 
 
-def turnover(trades: list, initial_capital: float = 1_000_000.0) -> float:
+def turnover(trades: list[Trade], initial_capital: float = 1_000_000.0) -> float:
     """Annualized one-way turnover as a fraction of initial capital.
 
     turnover = total_notional_traded / initial_capital
@@ -229,8 +229,8 @@ def turnover(trades: list, initial_capital: float = 1_000_000.0) -> float:
 
 def hedge_pnl_attribution(
     equity_curve: np.ndarray,
-    deltas: list,
-    gammas: list,
+    deltas: list[float],
+    gammas: list[float],
     prices: np.ndarray,
 ) -> dict[str, np.ndarray]:
     """Decompose per-step portfolio P&L into Delta, Gamma, and residual.

@@ -265,7 +265,7 @@ def _maxvol_greedy(A: np.ndarray, r: int, rng: np.random.Generator) -> np.ndarra
 
     # Initial pivot rows from QR
     _, _, piv = qr(A.T, pivoting=True, mode="economic")
-    idx = piv[:r].copy()
+    idx: np.ndarray = piv[:r].copy()
 
     # Iterative improvement: swap rows to increase abs(det)
     # B = A @ inv(A[idx, :]) — each row B[i] represents how much

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 
@@ -36,14 +37,14 @@ class Strategy(ABC):
     Sub-classes must implement :meth:`on_data`.
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.position: float = 0.0
         self.trades: list[Trade] = []
         self.cash: float = 0.0
-        self._greeks_history: dict[str, list] = {}
+        self._greeks_history: dict[str, list[float]] = {}
 
     @abstractmethod
-    def on_data(self, step: int, price: float, **kwargs) -> float:
+    def on_data(self, step: int, price: float, **kwargs: Any) -> float:
         """Called each time step with current price.
 
         Parameters
@@ -105,7 +106,7 @@ class DeltaHedgeStrategy(Strategy):
         self.sigma = sigma
         self.option_type = option_type
         self.n_steps = n_steps
-        self._greeks_history: dict[str, list] = {"delta": [], "gamma": [], "T_remain": []}
+        self._greeks_history: dict[str, list[float]] = {"delta": [], "gamma": [], "T_remain": []}
 
     def _bs_delta(self, S: float, T_remain: float) -> float:
         from scipy.stats import norm
@@ -132,7 +133,7 @@ class DeltaHedgeStrategy(Strategy):
         )
         return float(norm.pdf(d1) / (S * self.sigma * np.sqrt(T_remain)))
 
-    def on_data(self, step: int, price: float, **kwargs) -> float:
+    def on_data(self, step: int, price: float, **kwargs: Any) -> float:
         T_remain = max(self.T_total * (1 - step / self.n_steps), 0.0)
         delta = self._bs_delta(price, T_remain)
         gamma = self._bs_gamma(price, T_remain)
@@ -184,7 +185,7 @@ class GammaScalpingStrategy(Strategy):
         self.r = r
         self.sigma = sigma_implied
         self.n_steps = n_steps
-        self._greeks_history: dict[str, list] = {
+        self._greeks_history: dict[str, list[float]] = {
             "delta": [],
             "gamma": [],
             "theta": [],
@@ -233,7 +234,7 @@ class GammaScalpingStrategy(Strategy):
         ) + self.r * self.K * np.exp(-self.r * T_remain) * norm.cdf(-d2)
         return float(theta_call + theta_put)
 
-    def on_data(self, step: int, price: float, **kwargs) -> float:
+    def on_data(self, step: int, price: float, **kwargs: Any) -> float:
         T_remain = max(self.T_total * (1 - step / self.n_steps), 0.0)
         dt = self.T_total / self.n_steps
         delta = self._straddle_delta(price, T_remain)
@@ -314,7 +315,7 @@ class DeltaGammaHedgeStrategy(Strategy):
         self.sigma = sigma
         self.n_steps = n_steps
         self.option_type = option_type
-        self._greeks_history: dict[str, list] = {
+        self._greeks_history: dict[str, list[float]] = {
             "net_delta": [],
             "net_gamma": [],
             "hedge_ratio": [],
@@ -343,7 +344,7 @@ class DeltaGammaHedgeStrategy(Strategy):
         )
         return float(norm.pdf(d1) / (S * self.sigma * np.sqrt(T_remain)))
 
-    def on_data(self, step: int, price: float, **kwargs) -> float:
+    def on_data(self, step: int, price: float, **kwargs: Any) -> float:
         T_remain = max(self.T_total * (1 - step / self.n_steps), 0.0)
         delta1 = self._delta(price, self.K1, T_remain)
         gamma1 = self._gamma(price, self.K1, T_remain)
@@ -381,7 +382,7 @@ class StraddleStrategy(Strategy):
         self.interval = interval
         self._entries: list[float] = []
 
-    def on_data(self, step: int, price: float, **kwargs) -> float:
+    def on_data(self, step: int, price: float, **kwargs: Any) -> float:
         if step % self.interval == 0:
             self._entries.append(price)
             return self.position + 1.0  # add one unit

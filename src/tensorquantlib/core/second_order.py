@@ -90,7 +90,8 @@ def hvp(
 
     g_plus = _grad(x.data + eps * v_arr)
     g_minus = _grad(x.data - eps * v_arr)
-    return (g_plus - g_minus) / (2.0 * eps)
+    result: np.ndarray = (g_plus - g_minus) / (2.0 * eps)
+    return result
 
 
 def hessian_diag(
@@ -165,7 +166,8 @@ def hessian(
         e_j[j] = 1.0
         H[:, j] = hvp(fn, x, e_j.reshape(x.data.shape), eps=eps).ravel()
     # Symmetrise to correct for numerical asymmetry
-    return (H + H.T) / 2.0
+    symmetric: np.ndarray = (H + H.T) / 2.0
+    return symmetric
 
 
 def vhp(

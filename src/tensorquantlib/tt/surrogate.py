@@ -312,7 +312,7 @@ class TTSurrogate:
 
         t0 = time.perf_counter()
         cores = tt_cross(
-            fn=fn,  # type: ignore[arg-type]
+            fn=fn,
             shape=shape,
             eps=eps,
             max_rank=max_rank,

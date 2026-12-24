@@ -25,6 +25,8 @@ from __future__ import annotations
 
 import itertools
 import time
+from collections.abc import Callable
+from typing import Any
 
 import numpy as np
 
@@ -32,9 +34,14 @@ from .decompose import tt_svd
 from .surrogate import TTSurrogate
 
 
+def _price_only(result: float | tuple[float, float]) -> float:
+    """Drop the standard error from pricers that can return one."""
+    return result[0] if isinstance(result, tuple) else result
+
+
 def _build_grid(
     axes: list[np.ndarray],
-    pricer_fn,
+    pricer_fn: Callable[..., float],
 ) -> np.ndarray:
     """Evaluate *pricer_fn* on every point of the Cartesian product of *axes*.
 
@@ -56,7 +63,7 @@ def _build_grid(
 
 def _make_surrogate(
     axes: list[np.ndarray],
-    pricer_fn,
+    pricer_fn: Callable[..., float],
     eps: float,
     max_rank: int | None,
 ) -> TTSurrogate:
@@ -125,8 +132,9 @@ def heston_surrogate(
         np.linspace(*T_range, n_points),
     ]
 
-    def pricer(S, K, T):
-        return heston_price_mc(S, K, T, r, params, n_paths=n_mc_paths, option_type=option_type)
+    def pricer(S: float, K: float, T: float) -> float:
+        price = heston_price_mc(S, K, T, r, params, n_paths=n_mc_paths, option_type=option_type)
+        return _price_only(price)
 
     return _make_surrogate(axes, pricer, eps, max_rank)
 
@@ -173,10 +181,11 @@ def american_surrogate(
         np.linspace(*T_range, n_points),
     ]
 
-    def pricer(S, K, T):
-        return american_option_lsm(
+    def pricer(S: float, K: float, T: float) -> float:
+        price = american_option_lsm(
             S, K, T, r, sigma, n_paths=n_paths, n_steps=n_steps, option_type=option_type
         )
+        return _price_only(price)
 
     return _make_surrogate(axes, pricer, eps, max_rank)
 
@@ -195,7 +204,7 @@ def exotic_surrogate(
     eps: float = 1e-4,
     max_rank: int | None = None,
     n_paths: int = 50_000,
-    **pricer_kwargs,
+    **pricer_kwargs: Any,
 ) -> TTSurrogate:
     """Build a TT-surrogate for exotic option MC prices over (S, K, T).
 
@@ -230,15 +239,15 @@ def exotic_surrogate(
 
     if exotic_type == "asian":
 
-        def pricer(S, K, T):
-            return asian_price_mc(S, K, T, r, sigma, n_paths=n_paths, **pricer_kwargs)
+        def pricer(S: float, K: float, T: float) -> float:
+            return _price_only(asian_price_mc(S, K, T, r, sigma, n_paths=n_paths, **pricer_kwargs))
     elif exotic_type.startswith("barrier"):
         barrier = pricer_kwargs.pop("barrier", 130.0)
         # Convert "barrier_up_out" → "up-and-out"
         bt = exotic_type.replace("barrier_", "").replace("_", "-and-")
 
-        def pricer(S, K, T):
-            return barrier_price_mc(
+        def pricer(S: float, K: float, T: float) -> float:
+            price = barrier_price_mc(
                 S,
                 K,
                 T,
@@ -249,14 +258,15 @@ def exotic_surrogate(
                 n_paths=n_paths,
                 **pricer_kwargs,
             )
+            return _price_only(price)
     elif exotic_type.startswith("lookback"):
         strike_type = "fixed" if "fixed" in exotic_type else "floating"
 
-        def pricer(S, K, T):
+        def pricer(S: float, K: float, T: float) -> float:
             result = lookback_price_mc(
                 S, K, T, r, sigma, strike_type=strike_type, n_paths=n_paths, **pricer_kwargs
             )
-            return result[0] if isinstance(result, tuple) else result
+            return _price_only(result)
     else:
         raise ValueError(f"Unknown exotic_type: {exotic_type!r}")
 
@@ -309,7 +319,7 @@ def jump_diffusion_surrogate(
         np.linspace(*T_range, n_points),
     ]
 
-    def pricer(S, K, T):
+    def pricer(S: float, K: float, T: float) -> float:
         return merton_jump_price(S, K, T, r, sigma, lam, mu_j, sigma_j, option_type=option_type)
 
     return _make_surrogate(axes, pricer, eps, max_rank)

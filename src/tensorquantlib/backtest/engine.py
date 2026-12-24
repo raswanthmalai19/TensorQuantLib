@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -125,7 +126,7 @@ class BacktestResult:
     n_trades: int = 0
     """Number of trades executed."""
 
-    greeks_history: dict = field(default_factory=dict)
+    greeks_history: dict[str, list[float]] = field(default_factory=dict)
     """Per-step Greeks recorded by the strategy (if any)."""
 
 
@@ -171,7 +172,7 @@ class BacktestEngine:
     def __init__(
         self,
         strategy: Strategy,
-        prices,
+        prices: np.ndarray | Sequence[float],
         initial_capital: float = 1_000_000.0,
         slippage: SlippageModel | None = None,
         commission: CommissionModel | None = None,
