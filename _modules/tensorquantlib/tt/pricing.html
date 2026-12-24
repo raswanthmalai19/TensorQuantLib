@@ -116,6 +116,8 @@
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">itertools</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
@@ -123,9 +125,14 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">.surrogate</span><span class="w"> </span><span class="kn">import</span> <span class="n">TTSurrogate</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_price_only</span><span class="p">(</span><span class="n">result</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Drop the standard error from pricers that can return one."""</span>
+    <span class="k">return</span> <span class="n">result</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">)</span> <span class="k">else</span> <span class="n">result</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_build_grid</span><span class="p">(</span>
     <span class="n">axes</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span>
-    <span class="n">pricer_fn</span><span class="p">,</span>
+    <span class="n">pricer_fn</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">float</span><span class="p">],</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Evaluate *pricer_fn* on every point of the Cartesian product of *axes*.</span>
 
@@ -147,7 +154,7 @@
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_make_surrogate</span><span class="p">(</span>
     <span class="n">axes</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span>
-    <span class="n">pricer_fn</span><span class="p">,</span>
+    <span class="n">pricer_fn</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">float</span><span class="p">],</span>
     <span class="n">eps</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
     <span class="n">max_rank</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">TTSurrogate</span><span class="p">:</span>
@@ -218,8 +225,9 @@
         <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="o">*</span><span class="n">T_range</span><span class="p">,</span> <span class="n">n_points</span><span class="p">),</span>
     <span class="p">]</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">pricer</span><span class="p">(</span><span class="n">S</span><span class="p">,</span> <span class="n">K</span><span class="p">,</span> <span class="n">T</span><span class="p">):</span>
-        <span class="k">return</span> <span class="n">heston_price_mc</span><span class="p">(</span><span class="n">S</span><span class="p">,</span> <span class="n">K</span><span class="p">,</span> <span class="n">T</span><span class="p">,</span> <span class="n">r</span><span class="p">,</span> <span class="n">params</span><span class="p">,</span> <span class="n">n_paths</span><span class="o">=</span><span class="n">n_mc_paths</span><span class="p">,</span> <span class="n">option_type</span><span class="o">=</span><span class="n">option_type</span><span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">pricer</span><span class="p">(</span><span class="n">S</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">K</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">T</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+        <span class="n">price</span> <span class="o">=</span> <span class="n">heston_price_mc</span><span class="p">(</span><span class="n">S</span><span class="p">,</span> <span class="n">K</span><span class="p">,</span> <span class="n">T</span><span class="p">,</span> <span class="n">r</span><span class="p">,</span> <span class="n">params</span><span class="p">,</span> <span class="n">n_paths</span><span class="o">=</span><span class="n">n_mc_paths</span><span class="p">,</span> <span class="n">option_type</span><span class="o">=</span><span class="n">option_type</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">_price_only</span><span class="p">(</span><span class="n">price</span><span class="p">)</span>
 
     <span class="k">return</span> <span class="n">_make_surrogate</span><span class="p">(</span><span class="n">axes</span><span class="p">,</span> <span class="n">pricer</span><span class="p">,</span> <span class="n">eps</span><span class="p">,</span> <span class="n">max_rank</span><span class="p">)</span></div>
 
@@ -269,10 +277,11 @@
         <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="o">*</span><span class="n">T_range</span><span class="p">,</span> <span class="n">n_points</span><span class="p">),</span>
     <span class="p">]</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">pricer</span><span class="p">(</span><span class="n">S</span><span class="p">,</span> <span class="n">K</span><span class="p">,</span> <span class="n">T</span><span class="p">):</span>
-        <span class="k">return</span> <span class="n">american_option_lsm</span><span class="p">(</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">pricer</span><span class="p">(</span><span class="n">S</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">K</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">T</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+        <span class="n">price</span> <span class="o">=</span> <span class="n">american_option_lsm</span><span class="p">(</span>
             <span class="n">S</span><span class="p">,</span> <span class="n">K</span><span class="p">,</span> <span class="n">T</span><span class="p">,</span> <span class="n">r</span><span class="p">,</span> <span class="n">sigma</span><span class="p">,</span> <span class="n">n_paths</span><span class="o">=</span><span class="n">n_paths</span><span class="p">,</span> <span class="n">n_steps</span><span class="o">=</span><span class="n">n_steps</span><span class="p">,</span> <span class="n">option_type</span><span class="o">=</span><span class="n">option_type</span>
         <span class="p">)</span>
+        <span class="k">return</span> <span class="n">_price_only</span><span class="p">(</span><span class="n">price</span><span class="p">)</span>
 
     <span class="k">return</span> <span class="n">_make_surrogate</span><span class="p">(</span><span class="n">axes</span><span class="p">,</span> <span class="n">pricer</span><span class="p">,</span> <span class="n">eps</span><span class="p">,</span> <span class="n">max_rank</span><span class="p">)</span></div>
 
@@ -294,7 +303,7 @@
     <span class="n">eps</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1e-4</span><span class="p">,</span>
     <span class="n">max_rank</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">n_paths</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">50_000</span><span class="p">,</span>
-    <span class="o">**</span><span class="n">pricer_kwargs</span><span class="p">,</span>
+    <span class="o">**</span><span class="n">pricer_kwargs</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">TTSurrogate</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Build a TT-surrogate for exotic option MC prices over (S, K, T).</span>
 
@@ -329,15 +338,15 @@
 
     <span class="k">if</span> <span class="n">exotic_type</span> <span class="o">==</span> <span class="s2">"asian"</span><span class="p">:</span>
 
-        <span class="k">def</span><span class="w"> </span><span class="nf">pricer</span><span class="p">(</span><span class="n">S</span><span class="p">,</span> <span class="n">K</span><span class="p">,</span> <span class="n">T</span><span class="p">):</span>
-            <span class="k">return</span> <span class="n">asian_price_mc</span><span class="p">(</span><span class="n">S</span><span class="p">,</span> <span class="n">K</span><span class="p">,</span> <span class="n">T</span><span class="p">,</span> <span class="n">r</span><span class="p">,</span> <span class="n">sigma</span><span class="p">,</span> <span class="n">n_paths</span><span class="o">=</span><span class="n">n_paths</span><span class="p">,</span> <span class="o">**</span><span class="n">pricer_kwargs</span><span class="p">)</span>
+        <span class="k">def</span><span class="w"> </span><span class="nf">pricer</span><span class="p">(</span><span class="n">S</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">K</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">T</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">_price_only</span><span class="p">(</span><span class="n">asian_price_mc</span><span class="p">(</span><span class="n">S</span><span class="p">,</span> <span class="n">K</span><span class="p">,</span> <span class="n">T</span><span class="p">,</span> <span class="n">r</span><span class="p">,</span> <span class="n">sigma</span><span class="p">,</span> <span class="n">n_paths</span><span class="o">=</span><span class="n">n_paths</span><span class="p">,</span> <span class="o">**</span><span class="n">pricer_kwargs</span><span class="p">))</span>
     <span class="k">elif</span> <span class="n">exotic_type</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"barrier"</span><span class="p">):</span>
         <span class="n">barrier</span> <span class="o">=</span> <span class="n">pricer_kwargs</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"barrier"</span><span class="p">,</span> <span class="mf">130.0</span><span class="p">)</span>
         <span class="c1"># Convert "barrier_up_out" → "up-and-out"</span>
         <span class="n">bt</span> <span class="o">=</span> <span class="n">exotic_type</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"barrier_"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"_"</span><span class="p">,</span> <span class="s2">"-and-"</span><span class="p">)</span>
 
-        <span class="k">def</span><span class="w"> </span><span class="nf">pricer</span><span class="p">(</span><span class="n">S</span><span class="p">,</span> <span class="n">K</span><span class="p">,</span> <span class="n">T</span><span class="p">):</span>
-            <span class="k">return</span> <span class="n">barrier_price_mc</span><span class="p">(</span>
+        <span class="k">def</span><span class="w"> </span><span class="nf">pricer</span><span class="p">(</span><span class="n">S</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">K</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">T</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+            <span class="n">price</span> <span class="o">=</span> <span class="n">barrier_price_mc</span><span class="p">(</span>
                 <span class="n">S</span><span class="p">,</span>
                 <span class="n">K</span><span class="p">,</span>
                 <span class="n">T</span><span class="p">,</span>
@@ -348,14 +357,15 @@
                 <span class="n">n_paths</span><span class="o">=</span><span class="n">n_paths</span><span class="p">,</span>
                 <span class="o">**</span><span class="n">pricer_kwargs</span><span class="p">,</span>
             <span class="p">)</span>
+            <span class="k">return</span> <span class="n">_price_only</span><span class="p">(</span><span class="n">price</span><span class="p">)</span>
     <span class="k">elif</span> <span class="n">exotic_type</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"lookback"</span><span class="p">):</span>
         <span class="n">strike_type</span> <span class="o">=</span> <span class="s2">"fixed"</span> <span class="k">if</span> <span class="s2">"fixed"</span> <span class="ow">in</span> <span class="n">exotic_type</span> <span class="k">else</span> <span class="s2">"floating"</span>
 
-        <span class="k">def</span><span class="w"> </span><span class="nf">pricer</span><span class="p">(</span><span class="n">S</span><span class="p">,</span> <span class="n">K</span><span class="p">,</span> <span class="n">T</span><span class="p">):</span>
+        <span class="k">def</span><span class="w"> </span><span class="nf">pricer</span><span class="p">(</span><span class="n">S</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">K</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">T</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
             <span class="n">result</span> <span class="o">=</span> <span class="n">lookback_price_mc</span><span class="p">(</span>
                 <span class="n">S</span><span class="p">,</span> <span class="n">K</span><span class="p">,</span> <span class="n">T</span><span class="p">,</span> <span class="n">r</span><span class="p">,</span> <span class="n">sigma</span><span class="p">,</span> <span class="n">strike_type</span><span class="o">=</span><span class="n">strike_type</span><span class="p">,</span> <span class="n">n_paths</span><span class="o">=</span><span class="n">n_paths</span><span class="p">,</span> <span class="o">**</span><span class="n">pricer_kwargs</span>
             <span class="p">)</span>
-            <span class="k">return</span> <span class="n">result</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">)</span> <span class="k">else</span> <span class="n">result</span>
+            <span class="k">return</span> <span class="n">_price_only</span><span class="p">(</span><span class="n">result</span><span class="p">)</span>
     <span class="k">else</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Unknown exotic_type: </span><span class="si">{</span><span class="n">exotic_type</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
 
@@ -411,7 +421,7 @@
         <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="o">*</span><span class="n">T_range</span><span class="p">,</span> <span class="n">n_points</span><span class="p">),</span>
     <span class="p">]</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">pricer</span><span class="p">(</span><span class="n">S</span><span class="p">,</span> <span class="n">K</span><span class="p">,</span> <span class="n">T</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">pricer</span><span class="p">(</span><span class="n">S</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">K</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">T</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">merton_jump_price</span><span class="p">(</span><span class="n">S</span><span class="p">,</span> <span class="n">K</span><span class="p">,</span> <span class="n">T</span><span class="p">,</span> <span class="n">r</span><span class="p">,</span> <span class="n">sigma</span><span class="p">,</span> <span class="n">lam</span><span class="p">,</span> <span class="n">mu_j</span><span class="p">,</span> <span class="n">sigma_j</span><span class="p">,</span> <span class="n">option_type</span><span class="o">=</span><span class="n">option_type</span><span class="p">)</span>
 
     <span class="k">return</span> <span class="n">_make_surrogate</span><span class="p">(</span><span class="n">axes</span><span class="p">,</span> <span class="n">pricer</span><span class="p">,</span> <span class="n">eps</span><span class="p">,</span> <span class="n">max_rank</span><span class="p">)</span></div>

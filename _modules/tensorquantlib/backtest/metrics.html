@@ -98,7 +98,7 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
 <span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
-    <span class="k">pass</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">tensorquantlib.backtest.strategy</span><span class="w"> </span><span class="kn">import</span> <span class="n">Trade</span>
 
 
 <div class="viewcode-block" id="sharpe_ratio">
@@ -321,7 +321,7 @@
 
 <div class="viewcode-block" id="turnover">
 <a class="viewcode-back" href="../../../api.html#tensorquantlib.backtest.metrics.turnover">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">turnover</span><span class="p">(</span><span class="n">trades</span><span class="p">:</span> <span class="nb">list</span><span class="p">,</span> <span class="n">initial_capital</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1_000_000.0</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">turnover</span><span class="p">(</span><span class="n">trades</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Trade</span><span class="p">],</span> <span class="n">initial_capital</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1_000_000.0</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Annualized one-way turnover as a fraction of initial capital.</span>
 
 <span class="sd">    turnover = total_notional_traded / initial_capital</span>
@@ -349,8 +349,8 @@
 <a class="viewcode-back" href="../../../api.html#tensorquantlib.backtest.metrics.hedge_pnl_attribution">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">hedge_pnl_attribution</span><span class="p">(</span>
     <span class="n">equity_curve</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
-    <span class="n">deltas</span><span class="p">:</span> <span class="nb">list</span><span class="p">,</span>
-    <span class="n">gammas</span><span class="p">:</span> <span class="nb">list</span><span class="p">,</span>
+    <span class="n">deltas</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">float</span><span class="p">],</span>
+    <span class="n">gammas</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">float</span><span class="p">],</span>
     <span class="n">prices</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Decompose per-step portfolio P&amp;L into Delta, Gamma, and residual.</span>
