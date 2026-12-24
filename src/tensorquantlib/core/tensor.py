@@ -9,7 +9,7 @@ and enable gradient computation via backpropagation.
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Any, Union
+from typing import Any, Union, cast
 
 import numpy as np
 
