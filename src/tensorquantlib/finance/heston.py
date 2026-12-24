@@ -35,7 +35,6 @@ from scipy.stats import norm as _scipy_norm
 norm_ppf = _scipy_norm.ppf
 
 
-
 # ------------------------------------------------------------------ #
 # Parameter container
 # ------------------------------------------------------------------ #
