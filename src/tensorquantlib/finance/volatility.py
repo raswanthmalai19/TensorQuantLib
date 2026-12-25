@@ -154,7 +154,7 @@ def sabr_calibrate(
             return 1e10
         try:
             model_vols = sabr_implied_vol(F, strikes, T, alpha, beta, rho, nu)
-            return np.sum((model_vols - market_vols) ** 2)
+            return float(np.sum((model_vols - market_vols) ** 2))
         except (ValueError, RuntimeWarning):
             return 1e10
 
@@ -217,7 +217,8 @@ def svi_raw(
     """
     k = np.asarray(k, dtype=float)
     dm = k - m
-    return a + b * (rho * dm + np.sqrt(dm**2 + sigma**2))
+    total_variance: np.ndarray = a + b * (rho * dm + np.sqrt(dm**2 + sigma**2))
+    return total_variance
 
 
 def svi_implied_vol(
