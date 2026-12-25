@@ -345,12 +345,10 @@ Surrogate Pricing
 The **TTSurrogate** workflow:
 
 1. Build a pricing grid over spot prices (one axis per asset).
-2. Compress the grid using TT-SVD — achieving 10–1000× compression.
+2. Compress the grid using TT-SVD.
 3. Evaluate prices at new points via **multi-linear interpolation** on the
    compressed TT cores, avoiding full grid reconstruction.
 4. Compute Greeks via **finite differences** on the surrogate.
-
-This enables real-time pricing of 3–5 asset options on a laptop.
 
 
 References

@@ -136,7 +136,7 @@ print(f"    Mean relative error  : {rel_err:.2e}")
 print(f"  Speed ratio (autograd / analytic) : {t_autograd / t_analytic:.1f}×  "
       f"[autograd builds compute graph]")
 
-pass_fail = "PASS ✓" if mae_delta < 1e-6 else "FAIL ✗"
+pass_fail = "PASS" if mae_delta < 1e-6 else "FAIL"
 print(f"  Accuracy test (MAE < 1e-6): {pass_fail}")
 
 # ============================================================================
@@ -176,7 +176,7 @@ print(f"    Max absolute error   : {max_gamma:.2e}")
 print(f"  Vanna range : [{so_vanna.min():.4f}, {so_vanna.max():.4f}]")
 print(f"  Volga range : [{so_volga.min():.4f}, {so_volga.max():.4f}]")
 
-gpass = "PASS ✓" if mae_gamma < 2e-3 else "FAIL ✗"
+gpass = "PASS" if mae_gamma < 2e-3 else "FAIL"
 print(f"  Accuracy test (MAE < 2e-3): {gpass}  [finite-diff hybrid, ~0.3% of gamma range]")
 
 # ============================================================================

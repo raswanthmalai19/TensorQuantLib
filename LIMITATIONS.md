@@ -1,118 +1,43 @@
-# Known Limitations
+# Limitations
 
-This document covers the current limitations of TensorQuantLib so users can
-make informed decisions about where and how to use the library.
+What this library doesn't do, and where I wouldn't trust its numbers.
 
----
+## Tensor trains
 
-## Dimensionality
+- **More than 5 assets is untested.** The benchmarks stop at 5. The full grid has to be built first with `from_basket_analytic` and `from_basket_mc`, and it grows as points to the power of assets. `from_function` samples the grid with TT-cross instead, but I haven't measured it at that size.
+- **Noise doesn't compress.** A table from a formula shrinks a lot (1534x at 5 assets). A table where every price is simulated doesn't, and at `eps=1e-3` it comes out larger than it went in. See [benchmarks/RESULTS.md](benchmarks/RESULTS.md).
+- **It is slower than a lookup.** If the full table fits in memory, indexing it with NumPy is 10 to 20 times faster than reading prices out of the tensor train.
+- **`eps` is an average, not a promise.** It bounds the relative error over the whole table, so a single price can be further off than `eps`.
+- **Kinks compress badly.** Digital payoffs, barriers near the spot and short maturities need higher ranks.
+- **The grid is even.** Points aren't packed closer around the strike, where the price bends most. Between points the surrogate interpolates in straight lines.
+- **Outside the grid you get the edge.** A spot price beyond the range you built is moved to the nearest edge without a warning.
 
-| Assets | Grid Points | Memory (full) | TT Compression | Status |
-|--------|-------------|---------------|----------------|--------|
-| 2–3    | 30/axis     | < 1 MB        | 1–13×          | ✅ Excellent |
-| 4      | 20/axis     | ~1 MB         | 4×             | ✅ Good |
-| 5      | 15/axis     | ~6 MB         | 42×            | ⚠️ Usable |
-| 6+     | 10/axis     | exponential   | varies         | ❌ Not tested |
+## Basket prices
 
-- The library is designed for **d ≤ 5 assets**. Beyond 5 dimensions, TT ranks
-  can grow rapidly for non-smooth payoffs, and grid construction time becomes
-  the bottleneck.
-- For 6+ assets, consider sparse-grid or quasi-Monte-Carlo approaches.
+- `from_basket_analytic` replaces the basket with one asset that has the same mean and variance, and it assumes the assets are **not correlated**. Real baskets usually are, so for a price you care about use `from_basket_mc` or `simulate_basket`, which take a correlation matrix.
+- If the correlation matrix isn't positive definite, a small value (1e-8) is added to its diagonal so the simulation can run. You aren't told when this happens.
 
-## Performance
+## Models
 
-- **Single-threaded**: All computations run on a single CPU thread. There is no
-  multi-threading, GPU support, or distributed compute.
-- **No JIT compilation**: Unlike PyTorch/JAX, the autograd engine does not
-  compile or fuse operations. Each op is executed eagerly in Python.
-- **TT evaluation overhead**: For small grids (< 10,000 entries), direct NumPy
-  indexing can be faster than TT-core contraction. TT compression benefits
-  appear at ≥4 dimensions.
+- Apart from Heston, the local volatility model and the rate models, volatility and rates are constant. There is no term structure.
+- American, Asian (arithmetic), cliquet and rainbow prices come from simulation, so they carry sampling error. Ask for it with `return_stderr=True` where the function has it.
+- The Longstaff-Schwartz price depends on the number of steps and on the polynomial used in the regression.
+- SABR uses Hagan's approximation, which gets worse for long maturities and strikes far from the forward.
+- Market data comes from Yahoo Finance through `yfinance`. It is unofficial and can break or be late.
 
-## Autograd Engine
+## Autodiff
 
-- **First-order only**: The autograd engine supports first-order derivatives
-  (Delta, Vega). Second-order derivatives (Gamma) are computed via finite
-  differences, not true second-order autodiff.
-- **No in-place operations**: Operations like `+=` on Tensor objects are not
-  tracked by the computation graph. Use `a = a + b` instead.
-- **No complex numbers**: The Tensor class only supports real-valued (float64)
-  data.
-- **Limited op set**: 16 differentiable operations are supported. Missing ops
-  include: `sin`, `cos`, `tanh`, `abs`, `where`, `concatenate`.
+- `Tensor` gives exact first derivatives. Second derivatives come from small bumps, so they are approximate and depend on the bump size.
+- `a += b` raises an error on a `Tensor`. Write `a = a + b`.
+- Real numbers in double precision only.
+- Every operation runs in Python as it is called. Nothing is compiled or fused.
 
-## Financial Models
+## Speed
 
-### What IS Implemented
-- **European options**: Full Black-Scholes analytics via closed-form and autograd
-- **American options**: Longstaff-Schwartz (LSM) Monte Carlo with polynomial regression
-- **Asian options**: Arithmetic/geometric Asian pricing via Monte Carlo with variance reduction
-- **Exotic options**: Barrier (8 types), Digital, Lookback, Cliquet, Rainbow all via Monte Carlo
-- **Heston model**: Semi-analytic via characteristic function (fast), plus QE Monte Carlo
-- **Single-asset vanillas**: Instant via Black-Scholes analytic formulas
+- One CPU thread and no GPU support.
+- I haven't published timings for the individual pricers, because I don't have a benchmark for each of them yet.
 
-### Important Caveat on Tensor-Train Speedup
-**The tensor-train compression speedup (100-1000x) applies ONLY to smooth pricing surfaces (Black-Scholes, Heston CF).** It does NOT accelerate Monte Carlo methods. American/Asian/Exotic options use Monte Carlo and get no TT speedup.
+## Checking
 
-### Model Limitations
-- **Constant parameters**: Volatility, rate, and correlation are assumed
-  constant (no term structure, no stochastic volatility).
-- **Correlation matrix**: Must be positive semi-definite. Near-singular
-  correlation matrices are regularized automatically (diagonal jitter), which
-  may silently alter the intended correlation structure.
-- **Basket approximation**: `from_basket_analytic` uses a weighted
-  Black-Scholes approximation, not a proper basket formula. For accurate basket
-  prices, use `from_basket_mc`.
-
-## Tensor-Train (TT) Compression Performance
-
-### When TT Shines (100-1000x speedup)
-- **Smooth payoffs**: Black-Scholes, Heston characteristic function, Vasicek bonds
-- **Repeated evaluations**: Build surface once, query 100+ times = massive speedup
-- **High dimensions**: 4-5D problems where memory scaling beats direct grids
-
-### When TT Doesn't Help
-- **Discontinuous payoffs**: Digital options, barrier options at exact strike
-- **Path-dependent payoffs**: Lookback, Asian, American (these use Monte Carlo)
-- **Single evaluation**: One-time pricing has overhead from building the TT structure
-
-### Technical Limitations
-- **Smooth payoffs only**: TT-SVD achieves high compression on smooth pricing
-  surfaces. Discontinuous payoffs (e.g., digital options) or payoffs with kinks
-  at the strike will show higher ranks and lower compression.
-- **No adaptive grid**: Grid points are uniform per axis. Adaptive refinement
-  near the strike would improve efficiency but is not implemented.
-- **Fixed precision**: The `eps` tolerance controls relative error in the
-  Frobenius norm, not pointwise error. Individual evaluation points may have
-  larger errors than `eps`.
-
-## Visualization
-
-- **Matplotlib only**: Plotting requires matplotlib. No support for Plotly,
-  Bokeh, or other interactive backends.
-- **2D/3D only**: `plot_pricing_surface` and `plot_greeks_surface` work for
-  1-asset or 2-asset surrogates. Higher-dimensional slicing is left to the
-  user.
-
-## Packaging & Deployment
-
-- **Published on PyPI**: Install via `pip install tensorquantlib` (v0.3.0 stable).
-- **No conda package**: Only pip installation is supported at this time.
-- **Python ≥ 3.10**: Python 3.10, 3.11, and 3.12 are tested in CI.
-
----
-
-## Roadmap
-
-### Completed ✅
-- **American option support via Longstaff-Schwartz** (v0.3.0)
-- **Stochastic volatility models (Heston)** via characteristic function and Monte Carlo (v0.3.0)
-- **Second-order Greeks** via autodiff (Gamma, Vanna, Volga) (v0.3.0)
-
-### Potential Improvements (Contributions Welcome)
-1. GPU acceleration via CuPy/JAX backends
-2. Adaptive grid refinement near the strike
-3. Higher-dimensional support (d > 5) via cross-approximation
-4. Streaming/online TT updates for live pricing
-5. Stochastic correlation models
-6. Multi-curve yield curve framework
+- The tests compare prices with known formulas, with put-call parity and with simulation. They don't yet compare against QuantLib ([issue 2](https://github.com/raswanthmalai19/TensorQuantLib/issues/2)).
+- It is alpha software and hasn't been used to trade.

@@ -6,7 +6,7 @@ Demo: TT-Surrogate Basket Option Pricing
 Demonstrates the full TensorQuantLib pipeline:
 1. Build a multi-asset basket-option pricing surface
 2. Compress it with Tensor-Train SVD
-3. Evaluate prices 1000× faster than brute-force grid lookup
+3. Read prices back from the compressed table
 4. Compute Greeks (Delta, Gamma) through the surrogate
 5. Show memory reduction and compression diagnostics
 

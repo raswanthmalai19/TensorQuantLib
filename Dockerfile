@@ -1,7 +1,7 @@
 FROM python:3.12-slim AS base
 
-LABEL maintainer="TensorQuantLib Contributors"
-LABEL description="TensorQuantLib — Tensor-Train surrogate pricing engine with autodiff"
+LABEL maintainer="Raswanthkrishna M"
+LABEL description="Options pricing with autodiff and tensor trains"
 
 WORKDIR /app
 

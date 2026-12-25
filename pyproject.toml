@@ -5,12 +5,12 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "tensorquantlib"
 version = "0.3.0"
-description = "Comprehensive quantitative finance library with tensor-train compression, autodiff, and stochastic models"
+description = "Options pricing library with its own autodiff engine and tensor train compression"
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "MIT"}
 authors = [
-    {name = "TensorQuantLib Contributors"},
+    {name = "Raswanthkrishna M"},
 ]
 keywords = [
     "quantitative finance",

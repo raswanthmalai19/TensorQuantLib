@@ -78,7 +78,7 @@ def main() -> None:
     print(f"   Max relative error: {result['max_error']:.2e}")
     print(f"   Passed: {result['passed']}")
 
-    print("\n✓ All autograd examples completed successfully.")
+    print("\nDone.")
 
 
 if __name__ == "__main__":

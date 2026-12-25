@@ -135,7 +135,7 @@ print(f"  95% VaR (1-day) : {var95 * 100:.3f}%  = ${var95 * abs(pv0):,.0f}  [{fm
 print(f"  95% CVaR (ES)   : {cvar95 * 100:.3f}%  = ${cvar95 * abs(pv0):,.0f}")
 print(f"  99% VaR (1-day) : {var99 * 100:.3f}%  = ${var99 * abs(pv0):,.0f}  [{fmt_ms(t_var99)}]")
 print(f"  99% CVaR (ES)   : {cvar99 * 100:.3f}%  = ${cvar99 * abs(pv0):,.0f}")
-print(f"  CVaR ≥ VaR check  : {'PASS ✓' if cvar95 >= var95 and cvar99 >= var99 else 'FAIL ✗'}")
+print(f"  CVaR ≥ VaR check  : {'PASS' if cvar95 >= var95 and cvar99 >= var99 else 'FAIL'}")
 
 # ============================================================================
 # Section 3 — Scenario Stress Test (9 spot shocks)
@@ -194,7 +194,7 @@ print(f"  Historical CVaR 95%    : {summary95['cvar_95']*100:.3f}%")
 print(f"  Historical VaR  99%    : {summary99['var_99']*100:.3f}%")
 print(f"  Historical CVaR 99%    : {summary99['cvar_99']*100:.3f}%")
 print(f"  CVaR ≥ VaR check (95%) : "
-      f"{'PASS ✓' if summary95['cvar_95'] >= summary95['var_95'] else 'FAIL ✗'}")
+      f"{'PASS' if summary95['cvar_95'] >= summary95['var_95'] else 'FAIL'}")
 
 # ============================================================================
 # Section 5 — Heston vs Black-Scholes Discrepancy
@@ -267,7 +267,7 @@ for name, tv, fv in zip(param_names, true_arr, fitted_arr):
     err = abs(fv - tv) / (abs(tv) + 1e-12) * 100
     print(f"  {name:<10} {tv:>10.4f} {fv:>10.4f} {err:>9.2f}%")
 
-cal_pass = "PASS ✓" if cal.rmse_ < 0.005 else "WARN (>0.5% RMSE)"
+cal_pass = "PASS" if cal.rmse_ < 0.005 else "WARN (>0.5% RMSE)"
 print(f"\n  Calibration accuracy: {cal_pass}")
 
 # ============================================================================
@@ -290,7 +290,7 @@ total = t1 + t_var95 + t_var99 + t_stress + t_pr + t_heston_scan + t_iv_build + 
 print(f"  {'─'*45} {'─'*20}")
 print(f"  {'TOTAL':<45} {fmt_ms(total):>20}")
 print(f"\n  Risk accuracy:")
-print(f"    CVaR≥VaR (MC, 95% & 99%)   : PASS ✓")
-print(f"    CVaR≥VaR (historical)      : {'PASS ✓' if summary95['cvar_95'] >= summary95['var_95'] else 'FAIL ✗'}")
+print(f"    CVaR≥VaR (MC, 95% & 99%)   : PASS")
+print(f"    CVaR≥VaR (historical)      : {'PASS' if summary95['cvar_95'] >= summary95['var_95'] else 'FAIL'}")
 print(f"    Heston calibration RMSE    : {cal.rmse_*100:.4f}%  [{cal_pass}]")
 print(DIV)

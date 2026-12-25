@@ -1,10 +1,12 @@
-TensorQuantLib Documentation
-============================
+TensorQuantLib
+==============
 
-**TensorQuantLib** is a comprehensive quantitative finance library with
-tensor-train compression, automatic differentiation, and stochastic models —
-built from scratch with NumPy and SciPy. 150+ public functions covering
-derivatives pricing, risk management, and portfolio analysis.
+An options pricing library in Python. The automatic differentiation engine and
+the tensor train compression are written from scratch, and the only
+dependencies are NumPy and SciPy.
+
+It is a student project and still alpha. Read :doc:`limitations` before you
+rely on a number from it.
 
 .. toctree::
    :maxdepth: 2
@@ -18,24 +20,14 @@ derivatives pricing, risk management, and portfolio analysis.
    changelog
 
 
-.. note::
-
-   **Quant traders / fintech engineers**: see the :doc:`performance` guide for
-   latency tables, Heston calibration speedups, TT-rank tuning, and the
-   production configuration checklist.
-
-   **Researchers**: the :doc:`theory` page has full mathematical derivations
-   for every model.
-
-
-Quick Overview
---------------
+A short example
+---------------
 
 .. code-block:: python
 
    from tensorquantlib import TTSurrogate
 
-   # Build a 3-asset basket option surrogate
+   # A basket of three assets, compressed once
    surr = TTSurrogate.from_basket_analytic(
        S0_ranges=[(80, 120)] * 3,
        K=100, T=1.0, r=0.05,
@@ -45,39 +37,31 @@ Quick Overview
    )
    surr.print_summary()
 
-   # Evaluate the surrogate — ~5 microseconds per eval
-   # (100-1000× faster than re-running Monte Carlo for repeated evals)
+   # Then priced from the compressed table
    price = surr.evaluate([100.0, 100.0, 100.0])
    greeks = surr.greeks([100.0, 100.0, 100.0])
 
 
-Features
---------
+What's inside
+-------------
 
-- **Reverse-mode autodiff**: Tensor class with 23+ differentiable ops
-- **Second-order autodiff**: Hessians, HVPs, Gamma/Vanna/Volga
-- **Black-Scholes engine**: pricing + all analytical Greeks
-- **Heston stochastic volatility**: semi-analytic CF, QE Monte Carlo, calibration
-- **American options**: Longstaff-Schwartz LSM with exercise boundary
-- **Exotic options**: Asian, Digital, Barrier (8 types), Lookback, Cliquet, Rainbow
-- **Volatility surface**: SABR (Hagan 2002), SVI (Gatheral 2004) with calibration
-- **Interest rates**: Vasicek, CIR, Nelson-Siegel, yield curve bootstrapping
-- **FX options**: Garman-Kohlhagen, FX Greeks, forwards, quanto
-- **Credit risk**: Merton structural model, CDS pricing, hazard rates
-- **Jump-diffusion**: Merton jump-diffusion, Kou double-exponential
-- **Local volatility**: Dupire local vol, local vol Monte Carlo
-- **IR derivatives**: Black-76 caps/floors, swaptions, swap rate
-- **Variance reduction**: antithetic, control variate, QMC, importance sampling, stratified
-- **Risk metrics**: VaR (parametric/historical/MC), CVaR, scenario analysis
-- **Backtesting**: engine, strategies, performance metrics (Sharpe, Sortino, Calmar)
-- **TT compression**: TT-SVD, TT-cross, rounding, arithmetic, surrogate pricing
-- **Basket options**: correlated GBM Monte Carlo, analytic moment-matching
-- **Visualization**: pricing surfaces, Greek surfaces, TT-rank charts
-- **CLI**: ``python -m tensorquantlib`` — info, price, greeks, demo
+- **Vanilla options:** Black-Scholes prices and Greeks, implied volatility,
+  volatility surfaces
+- **Stochastic and local volatility:** Heston, SABR, SVI, Dupire
+- **Jumps:** Merton and Kou
+- **Early exercise:** Longstaff-Schwartz
+- **Exotics:** Asian, digital, barrier, lookback, cliquet and rainbow options
+- **Rates, FX and credit:** Vasicek, CIR, Nelson-Siegel, Black-76,
+  Garman-Kohlhagen, the Merton default model, CDS
+- **Simulation:** antithetic paths, control variates, Sobol, importance and
+  stratified sampling
+- **Risk and backtesting:** VaR, CVaR, scenarios, hedging strategies with costs
+- **Tensor trains:** TT-SVD, TT-cross, rounding and arithmetic
+- **Autodiff:** the ``Tensor`` class
 
 
-Indices and tables
-==================
+Index
+-----
 
 * :ref:`genindex`
 * :ref:`modindex`

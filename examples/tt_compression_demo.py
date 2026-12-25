@@ -113,7 +113,7 @@ def main() -> None:
     print(f"\n   ||A||_F TT:    {norm_tt:.6f}")
     print(f"   ||A||_F exact: {norm_exact:.6f}")
 
-    print("\n✓ All TT compression examples completed successfully.")
+    print("\nDone.")
 
 
 if __name__ == "__main__":

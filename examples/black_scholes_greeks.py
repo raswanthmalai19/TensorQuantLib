@@ -82,7 +82,7 @@ def main() -> None:
     for i, s in enumerate(S_array):
         print(f"   {s:6.1f}  {vec['price'][i]:8.4f}  {vec['delta'][i]:+8.4f}")
 
-    print("\n✓ All Black-Scholes examples completed successfully.")
+    print("\nDone.")
 
 
 if __name__ == "__main__":

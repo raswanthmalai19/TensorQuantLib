@@ -8,8 +8,8 @@ sys.path.insert(0, os.path.abspath("../src"))
 # -- Project information -----------------------------------------------------
 
 project = "TensorQuantLib"
-copyright = "2024, TensorQuantLib Contributors"
-author = "TensorQuantLib Contributors"
+copyright = "2026, Raswanthkrishna M"
+author = "Raswanthkrishna M"
 release = "0.3.0"
 
 # -- General configuration ---------------------------------------------------
@@ -47,9 +47,9 @@ intersphinx_mapping = {
 
 html_theme = "alabaster"
 html_theme_options = {
-    "description": "Comprehensive quant finance library with TT compression & autodiff",
+    "description": "Options pricing with autodiff and tensor trains",
     "github_user": "raswanthmalai19",
-    "github_repo": "TensorQuantLib.",
+    "github_repo": "TensorQuantLib",
     "github_banner": True,
     "fixed_sidebar": True,
 }
