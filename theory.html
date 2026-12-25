@@ -15,7 +15,7 @@
     <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
     <link rel="index" title="Index" href="genindex.html" />
     <link rel="search" title="Search" href="search.html" />
-    <link rel="next" title="Known Limitations" href="limitations.html" />
+    <link rel="next" title="Limitations" href="limitations.html" />
     <link rel="prev" title="API Reference" href="api.html" />
    
   <link rel="stylesheet" href="_static/custom.css" type="text/css" />
@@ -33,13 +33,13 @@
 
 
 
-<p class="blurb">Comprehensive quant finance library with TT compression & autodiff</p>
+<p class="blurb">Options pricing with autodiff and tensor trains</p>
 
 
 
 
 <p>
-<iframe src="https://ghbtns.com/github-btn.html?user=raswanthmalai19&repo=TensorQuantLib.&type=watch&count=true&size=large&v=2"
+<iframe src="https://ghbtns.com/github-btn.html?user=raswanthmalai19&repo=TensorQuantLib&type=watch&count=true&size=large&v=2"
   allowtransparency="true" frameborder="0" scrolling="0" width="200px" height="35px"></iframe>
 </p>
 
@@ -60,7 +60,7 @@
 <p class="caption" role="heading"><span class="caption-text">Contents</span></p>
 <ul class="current">
 <li class="toctree-l1"><a class="reference internal" href="quickstart.html">Quickstart</a></li>
-<li class="toctree-l1"><a class="reference internal" href="performance.html">Performance &amp; Production Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="performance.html">Performance</a></li>
 <li class="toctree-l1"><a class="reference internal" href="api.html">API Reference</a></li>
 <li class="toctree-l1 current"><a class="current reference internal" href="#">Theory &amp; Background</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="#tensor-train-decomposition">Tensor-Train Decomposition</a></li>
@@ -81,7 +81,7 @@
 <li class="toctree-l2"><a class="reference internal" href="#references">References</a></li>
 </ul>
 </li>
-<li class="toctree-l1"><a class="reference internal" href="limitations.html">Known Limitations</a></li>
+<li class="toctree-l1"><a class="reference internal" href="limitations.html">Limitations</a></li>
 <li class="toctree-l1"><a class="reference internal" href="changelog.html">Changelog</a></li>
 </ul>
 
@@ -90,7 +90,7 @@
 <ul>
   <li><a href="index.html">Documentation overview</a><ul>
       <li>Previous: <a href="api.html" title="previous chapter">API Reference</a></li>
-      <li>Next: <a href="limitations.html" title="next chapter">Known Limitations</a></li>
+      <li>Next: <a href="limitations.html" title="next chapter">Limitations</a></li>
   </ul></li>
 </ul>
 </div>
@@ -346,12 +346,11 @@ Black (1976) formula applied to forward rates:</p>
 <p>The <strong>TTSurrogate</strong> workflow:</p>
 <ol class="arabic simple">
 <li><p>Build a pricing grid over spot prices (one axis per asset).</p></li>
-<li><p>Compress the grid using TT-SVD — achieving 10–1000× compression.</p></li>
+<li><p>Compress the grid using TT-SVD.</p></li>
 <li><p>Evaluate prices at new points via <strong>multi-linear interpolation</strong> on the
 compressed TT cores, avoiding full grid reconstruction.</p></li>
 <li><p>Compute Greeks via <strong>finite differences</strong> on the surrogate.</p></li>
 </ol>
-<p>This enables real-time pricing of 3–5 asset options on a laptop.</p>
 </section>
 <section id="references">
 <h2>References<a class="headerlink" href="#references" title="Link to this heading">¶</a></h2>
@@ -457,7 +456,7 @@ compressed TT cores, avoiding full grid reconstruction.</p></li>
     <div class="clearer"></div>
   </div>
     <div class="footer">
-      &#169;2024, TensorQuantLib Contributors.
+      &#169;2026, Raswanthkrishna M.
       
       |
       Powered by <a href="https://www.sphinx-doc.org/">Sphinx 9.0.4</a>
@@ -469,7 +468,7 @@ compressed TT cores, avoiding full grid reconstruction.</p></li>
     </div>
 
     
-    <a href="https://github.com/raswanthmalai19/TensorQuantLib." class="github">
+    <a href="https://github.com/raswanthmalai19/TensorQuantLib" class="github">
         <img src="_static/github-banner.svg" alt="Fork me on GitHub" class="github"/>
     </a>
     

@@ -1,18 +1,6 @@
 Quickstart
 ==========
 
-.. note::
-
-   **Quant traders & fintech engineers** — jump straight to the
-   :ref:`pricer-decision-guide` to pick the right function for your use
-   case in under 60 seconds.  If you care only about throughput, latency,
-   and production settings, read the
-   :doc:`performance` guide first.
-
-   **Researchers & PhD students** — the :doc:`theory` page has full
-   mathematical derivations with LaTeX for every model.
-
-
 Installation
 ------------
 
@@ -32,7 +20,8 @@ For development:
 Your First Surrogate
 --------------------
 
-Build a 3-asset basket option pricing surrogate in seconds:
+A basket option on three assets, compressed once and then priced from the
+compressed table:
 
 .. code-block:: python
 
@@ -61,114 +50,58 @@ Build a 3-asset basket option pricing surrogate in seconds:
    print(f"Gammas: {greeks['gamma']}")
 
 
-.. _pricer-decision-guide:
-
-Pricer Decision Guide
+Which function to use
 ---------------------
-
-Choose your function based on what you actually need:
 
 .. list-table::
    :header-rows: 1
-   :widths: 20 20 15 15 30
+   :widths: 40 35 25
 
-   * - You want…
+   * - You want
      - Use
-     - Latency
-     - Accuracy
-     - Notes
-   * - Vanilla call/put price
-     - ``black_scholes``
-     - <10 µs
-     - Exact
-     - Production default for vanilla books
-   * - Vanilla Greeks
-     - ``bs_greeks``
-     - <10 µs
-     - Exact
-     - Analytic Delta, Gamma, Theta, Vega, Rho
-   * - Second-order Greeks (Gamma, Vanna, Volga)
-     - ``second_order_greeks``
-     - ~1 ms
-     - Numerical
-     - 4-point finite-diff bump on autodiff graph
-   * - Implied volatility from price
-     - ``implied_vol``
-     - <1 ms
-     - <1 bp error
-     - Brent solver; safe for all moneyness
-   * - IV surface from prices
-     - ``iv_surface``
-     - O(N) × 1 ms
-     - —
-     - Vectorised over (K, T) grid
-   * - Heston price (production)
+     - How it works
+   * - A plain call or put
+     - ``bs_price_numpy``
+     - Formula
+   * - Its Greeks
+     - ``bs_delta``, ``bs_gamma``, ``bs_vega``, ``bs_theta``, ``bs_rho``
+     - Formula
+   * - Greeks from autodiff
+     - ``bs_price_tensor`` and ``backward()``
+     - Autodiff
+   * - The volatility behind a price
+     - ``implied_vol``, ``iv_surface``
+     - Root finding
+   * - A Heston price
      - ``heston_price``
-     - ~1 ms
-     - Semi-analytic
-     - Gil-Pelaez CF; 100-pt Gaussian quadrature
-   * - Heston price (validation/stress)
+     - Numerical integral
+   * - The same price, to check it
      - ``heston_price_mc``
-     - 200–500 ms
-     - MC ± stderr
-     - QE scheme, 100 K paths by default
-   * - Heston calibration
-     - ``HestonCalibrator.fit``
-     - 5–15 s
-     - RMSE ~0.001 IV
-     - See :doc:`performance` for 5× speedup tips
-   * - American option
+     - Simulation
+   * - An American option
      - ``american_option_lsm``
-     - 100–500 ms
-     - MC (LSM)
-     - 50 K paths × 100 steps default
-   * - Asian option
-     - ``asian_price_mc``
-     - 100–400 ms
-     - MC
-     - Use ``asian_price_cv`` for 10× lower variance
-   * - Barrier option (analytic)
+     - Simulation
+   * - An Asian option
+     - ``asian_price_cv``, ``asian_price_mc``
+     - Simulation
+   * - A barrier option
      - ``barrier_price``
-     - <10 µs
-     - Exact (GBM)
-     - Rubinstein-Reiner closed form
-   * - Basket option (N≥3 assets)
-     - ``TTSurrogate``
-     - <1 µs eval after build
-     - <0.1% (eps=1e-3)
-     - Build once, price millions
-   * - SABR vol smile
-     - ``sabr_implied_vol``
-     - <10 µs
-     - Hagan 2002 approx
-     - For calibration use ``sabr_calibrate``
-   * - SVI vol surface
-     - ``svi_implied_vol``
-     - <10 µs
-     - Exact fit to SVI params
-     - Log-moneyness parameterisation
-   * - FX vanilla
+     - Formula
+   * - An FX option
      - ``garman_kohlhagen``
-     - <10 µs
-     - Exact
-     - Pass ``r_f`` as foreign rate
-   * - CDS spread
+     - Formula
+   * - A volatility smile
+     - ``sabr_implied_vol``, ``svi_implied_vol``
+     - Formula
+   * - A credit default swap spread
      - ``cds_spread``
-     - <1 ms
-     - Analytic
-     - Pass ``hazard_rate``; survival probability built in
-   * - Bond price (Vasicek)
-     - ``vasicek_bond_price``
-     - <1 µs
-     - Exact
-     - Closed-form A(T)/B(T)
-
-.. tip::
-
-   **Batch pricing rule of thumb**:
-   Wrap any scalar pricer in ``np.vectorize`` or a list comprehension to price
-   thousands of options without leaving Python.  For > 10 K options per second
-   see :ref:`batch-pricing` in the performance guide.
+     - Formula
+   * - A bond under Vasicek or CIR
+     - ``vasicek_bond_price``, ``cir_bond_price``
+     - Formula
+   * - A basket of several assets
+     - ``simulate_basket``, ``TTSurrogate``
+     - Simulation, or a compressed table
 
 
 Autodiff Greeks
@@ -187,26 +120,25 @@ Use the ``Tensor`` class for automatic differentiation:
    price = bs_price_tensor(S, K=K, T=T, r=r, sigma=sigma, option_type="call")
    price.backward()
 
-   delta = S.grad  # dPrice/dS — exact, computed via autodiff
+   delta = S.grad  # dPrice/dS
    print(f"Delta (autodiff): {delta}")
 
 
 Second-Order Greeks
 -------------------
 
-Compute Gamma, Vanna, and Volga in a single efficient call:
+Each one takes the gradient from autodiff and bumps it once more:
 
 .. code-block:: python
 
-   from tensorquantlib import second_order_greeks, bs_price_tensor
-
-   result = second_order_greeks(
-       price_fn=bs_price_tensor,
-       S=100, K=100, T=1.0, r=0.05, sigma=0.2,
+   from tensorquantlib import (
+       bs_price_tensor, gamma_autograd, vanna_autograd, volga_autograd,
    )
-   print(f"Gamma: {result['gamma']:.6f}")
-   print(f"Vanna: {result['vanna']:.6f}")
-   print(f"Volga: {result['volga']:.6f}")
+
+   args = dict(S=100, K=100, T=1.0, r=0.05, sigma=0.2)
+   print(f"Gamma: {gamma_autograd(bs_price_tensor, **args):.6f}")
+   print(f"Vanna: {vanna_autograd(bs_price_tensor, **args):.6f}")
+   print(f"Volga: {volga_autograd(bs_price_tensor, **args):.6f}")
 
 
 Heston Stochastic Volatility
@@ -243,7 +175,7 @@ Price American options using the Longstaff-Schwartz algorithm:
 
    price, se = american_option_lsm(
        S=100, K=100, T=1.0, r=0.05, sigma=0.2,
-       option_type='put', n_paths=100_000, n_steps=100,
+       option_type='put', n_paths=100_000, n_steps=100, return_stderr=True,
    )
    print(f"American put: {price:.4f} ± {se:.4f}")
 
@@ -255,17 +187,19 @@ Extract implied volatility from market prices:
 
 .. code-block:: python
 
-   from tensorquantlib import implied_vol, iv_surface
+   from tensorquantlib import bs_price_numpy, implied_vol, iv_surface
    import numpy as np
 
-   # Single option — Brent's method
+   # Single option, by Brent's method
    iv = implied_vol(market_price=10.45, S=100, K=100, T=1.0, r=0.05)
    print(f"Implied volatility: {iv:.4f}")   # ≈ 0.2000
 
-   # Build a full IV surface
-   strikes = np.linspace(80, 120, 9)
-   expiries = np.array([0.25, 0.5, 1.0])
-   surface = iv_surface(S=100, r=0.05, sigma=0.2, strikes=strikes, expiries=expiries)
+   # A surface from a table of prices
+   strikes = np.array([90.0, 100.0, 110.0])
+   expiries = np.array([0.5, 1.0])
+   prices = np.array([[bs_price_numpy(100, k, t, 0.05, 0.2) for t in expiries]
+                      for k in strikes])
+   surface = iv_surface(prices, S=100, K_grid=strikes, T_grid=expiries, r=0.05)
 
 
 Exotic Options
@@ -297,7 +231,7 @@ Price Asian, digital, barrier, lookback, and rainbow options:
 
    # Fixed-strike lookback call (analytic)
    lookback = lookback_fixed_analytic(
-       S=100, S_min=95, K=100, T=1.0, r=0.05, sigma=0.2,
+       S=100, K=100, T=1.0, r=0.05, sigma=0.2,
    )
    print(f"Lookback call: {lookback:.4f}")
 
@@ -448,8 +382,8 @@ Compare Monte Carlo variance reduction techniques:
    results = compare_variance_reduction(
        S=100, K=100, T=1.0, r=0.05, sigma=0.2, n_paths=50_000,
    )
-   for name, (price, se) in results.items():
-       print(f"{name:20s}  price={price:.4f}  stderr={se:.4f}")
+   for name, row in results.items():
+       print(name, row)
 
 
 Risk Metrics
@@ -462,9 +396,12 @@ Compute Value at Risk and Expected Shortfall:
    import numpy as np
    from tensorquantlib import var_parametric, cvar
 
-   returns = np.random.normal(0.0005, 0.02, 252)
-   var95 = var_parametric(returns, confidence=0.95)
-   es95 = cvar(returns, confidence=0.95)
+   # From a mean and a volatility, both per year
+   var95 = var_parametric(mu=0.08, sigma=0.20, alpha=0.95)
+
+   # From daily returns
+   returns = np.random.default_rng(0).normal(0.0005, 0.02, 252)
+   es95 = cvar(returns, alpha=0.95)
    print(f"VaR(95%): {var95:.4f}")
    print(f"CVaR(95%): {es95:.4f}")
 
@@ -472,37 +409,33 @@ Compute Value at Risk and Expected Shortfall:
 TT Compression
 --------------
 
-Compress any multi-dimensional array with TT-SVD:
+Compress any array that varies smoothly along each axis:
 
 .. code-block:: python
 
    import numpy as np
    from tensorquantlib import tt_svd, tt_to_full, tt_compression_ratio
 
-   # Create a large 4D tensor
-   A = np.random.randn(20, 20, 20, 20)
+   x = np.linspace(0, 1, 20)
+   a, b, c, d = np.meshgrid(x, x, x, x, indexing="ij")
+   A = np.exp(-(a + b * c + d ** 2))
 
-   # Compress with tolerance
    cores = tt_svd(A, eps=1e-6)
+   print(f"Smaller by {tt_compression_ratio(cores, A.shape):.0f}x")
 
-   # Check compression
-   ratio = tt_compression_ratio(cores, A.shape)
-   print(f"Compression ratio: {ratio:.1f}×")
-
-   # Reconstruct
    A_approx = tt_to_full(cores)
    error = np.linalg.norm(A - A_approx) / np.linalg.norm(A)
-   print(f"Relative error: {error:.2e}")
+   print(f"Relative error: {error:.1e}")
+
+Random numbers have no such pattern, so they don't compress.
 
 
-CLI
----
-
-Use TensorQuantLib from the command line:
+Command line
+------------
 
 .. code-block:: bash
 
-   python -m tensorquantlib info      # Library version and capabilities
-   python -m tensorquantlib price     # Interactive option pricer
-   python -m tensorquantlib greeks    # Compute Greeks
-   python -m tensorquantlib demo      # Quick demonstration
+   python -m tensorquantlib price --help
+   python -m tensorquantlib heston --help
+   python -m tensorquantlib --help        # the full list
+
