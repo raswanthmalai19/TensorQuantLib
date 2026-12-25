@@ -90,7 +90,7 @@
             
   <h1>Source code for tensorquantlib.tt.pricing</h1><div class="highlight"><pre>
 <span></span><span class="sd">"""</span>
-<span class="sd">TT-accelerated pricing — build compressed surrogates for MC-based pricers.</span>
+<span class="sd">TT-accelerated pricing: build compressed surrogates for MC-based pricers.</span>
 
 <span class="sd">Provides factory functions that build TT-surrogate models by evaluating</span>
 <span class="sd">Monte-Carlo pricers on structured grids and compressing via TT-SVD.</span>
@@ -98,8 +98,8 @@
 <span class="sd">Supported pricers:</span>
 <span class="sd">    - Heston stochastic volatility (``heston_surrogate``)</span>
 <span class="sd">    - American options via LSM (``american_surrogate``)</span>
-<span class="sd">    - Exotic options — asian, barrier, lookback (``exotic_surrogate``)</span>
-<span class="sd">    - Jump-diffusion — Merton analytic (``jump_diffusion_surrogate``)</span>
+<span class="sd">    - Exotic options, asian, barrier, lookback (``exotic_surrogate``)</span>
+<span class="sd">    - Jump-diffusion, Merton analytic (``jump_diffusion_surrogate``)</span>
 
 <span class="sd">Usage::</span>
 
@@ -137,7 +137,7 @@
 <span class="w">    </span><span class="sd">"""Evaluate *pricer_fn* on every point of the Cartesian product of *axes*.</span>
 
 <span class="sd">    Args:</span>
-<span class="sd">        axes: List of 1-D arrays — grid ticks per dimension.</span>
+<span class="sd">        axes: List of 1-D arrays, grid ticks per dimension.</span>
 <span class="sd">        pricer_fn: Callable accepting ``*args`` where len(args) == len(axes).</span>
 <span class="sd">                   Must return a scalar float.</span>
 
@@ -177,7 +177,7 @@
     <span class="p">)</span>
 
 
-<span class="c1"># ── Heston surrogate ───────────────────────────────────────────────────</span>
+<span class="c1"># Heston surrogate</span>
 
 
 <div class="viewcode-block" id="heston_surrogate">
@@ -233,7 +233,7 @@
 
 
 
-<span class="c1"># ── American option surrogate ───────────────────────────────────────────</span>
+<span class="c1"># American option surrogate</span>
 
 
 <div class="viewcode-block" id="american_surrogate">
@@ -287,7 +287,7 @@
 
 
 
-<span class="c1"># ── Exotic option surrogate ─────────────────────────────────────────────</span>
+<span class="c1"># Exotic option surrogate</span>
 
 
 <div class="viewcode-block" id="exotic_surrogate">
@@ -373,7 +373,7 @@
 
 
 
-<span class="c1"># ── Jump-diffusion surrogate ────────────────────────────────────────────</span>
+<span class="c1"># Jump-diffusion surrogate</span>
 
 
 <div class="viewcode-block" id="jump_diffusion_surrogate">

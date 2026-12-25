@@ -18,7 +18,7 @@ is represented in **Tensor-Train (TT) format** as:
 where each *core* :math:`G_k(i_k)` is an :math:`r_{k-1} \times r_k` matrix
 (with :math:`r_0 = r_d = 1`).  The integers :math:`r_k` are the **TT-ranks**.
 
-**Storage**: :math:`\sum_k r_{k-1} \, n_k \, r_k` — linear in *d* for bounded
+**Storage**: :math:`\sum_k r_{k-1} \, n_k \, r_k`, linear in *d* for bounded
 ranks, compared to :math:`\prod_k n_k` for the full tensor.
 
 
@@ -154,8 +154,8 @@ function :math:`\phi_j(u)`.
 (Andersen, 2008) for efficient discretisation of the CIR variance path.
 
 
-American Options — Longstaff-Schwartz
--------------------------------------
+American Options: Longstaff-Schwartz
+------------------------------------
 
 The Longstaff-Schwartz (2001) algorithm prices American options via
 **least-squares Monte Carlo (LSM)**:

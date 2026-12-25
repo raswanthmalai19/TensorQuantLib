@@ -62,9 +62,9 @@
 <li class="toctree-l1"><a class="reference internal" href="quickstart.html">Quickstart</a></li>
 <li class="toctree-l1"><a class="reference internal" href="performance.html">Performance</a></li>
 <li class="toctree-l1 current"><a class="current reference internal" href="#">API Reference</a><ul>
-<li class="toctree-l2"><a class="reference internal" href="#module-tensorquantlib.core.tensor">Core — Autodiff Engine</a></li>
-<li class="toctree-l2"><a class="reference internal" href="#module-tensorquantlib.finance.black_scholes">Finance — Pricing &amp; Greeks</a></li>
-<li class="toctree-l2"><a class="reference internal" href="#module-tensorquantlib.data.market">Data — Market Data</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#module-tensorquantlib.core.tensor">Core: Autodiff Engine</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#module-tensorquantlib.finance.black_scholes">Finance: Pricing &amp; Greeks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#module-tensorquantlib.data.market">Data: Market Data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#module-tensorquantlib.backtest.metrics">Backtesting</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#module-tensorquantlib.tt.decompose">TT Compression</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#module-tensorquantlib.utils.validation">Utilities</a></li>
@@ -104,7 +104,7 @@
   <section id="api-reference">
 <h1>API Reference<a class="headerlink" href="#api-reference" title="Link to this heading">¶</a></h1>
 <section id="module-tensorquantlib.core.tensor">
-<span id="core-autodiff-engine"></span><h2>Core — Autodiff Engine<a class="headerlink" href="#module-tensorquantlib.core.tensor" title="Link to this heading">¶</a></h2>
+<span id="core-autodiff-engine"></span><h2>Core: Autodiff Engine<a class="headerlink" href="#module-tensorquantlib.core.tensor" title="Link to this heading">¶</a></h2>
 <p>Tensor class with reverse-mode automatic differentiation.</p>
 <p>This is the core data structure for TensorQuantLib. Every computation
 flows through Tensor objects, which track the computational graph
@@ -849,8 +849,8 @@ Gradient is scattered back to the original positions.</p>
 
 </section>
 <section id="module-tensorquantlib.finance.black_scholes">
-<span id="finance-pricing-greeks"></span><h2>Finance — Pricing &amp; Greeks<a class="headerlink" href="#module-tensorquantlib.finance.black_scholes" title="Link to this heading">¶</a></h2>
-<p>Black-Scholes option pricing — both NumPy (analytic) and Tensor (autograd) versions.</p>
+<span id="finance-pricing-greeks"></span><h2>Finance: Pricing &amp; Greeks<a class="headerlink" href="#module-tensorquantlib.finance.black_scholes" title="Link to this heading">¶</a></h2>
+<p>Black-Scholes option pricing: both NumPy (analytic) and Tensor (autograd) versions.</p>
 <dl class="simple">
 <dt>Provides:</dt><dd><ul class="simple">
 <li><p>bs_price_numpy: Pure NumPy analytic pricing (ground truth)</p></li>
@@ -2565,7 +2565,7 @@ Princeton University Press.</p>
 <dt class="sig sig-object py" id="tensorquantlib.finance.risk.cvar">
 <span class="sig-prename descclassname"><span class="pre">tensorquantlib.finance.risk.</span></span><span class="sig-name descname"><span class="pre">cvar</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">returns</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">alpha</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.95</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/tensorquantlib/finance/risk.html#cvar"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#tensorquantlib.finance.risk.cvar" title="Link to this definition">¶</a></dt>
 <dd><p>Conditional VaR (Expected Shortfall) at confidence level alpha.</p>
-<p>CVaR = E[loss | loss &gt; VaR(alpha)] — the average loss in the worst (1-alpha) tail.</p>
+<p>CVaR = E[loss | loss &gt; VaR(alpha)], the average loss in the worst (1-alpha) tail.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -3920,7 +3920,7 @@ If False, price a receiver swaption.</p></li>
 
 </section>
 <section id="module-tensorquantlib.data.market">
-<span id="data-market-data"></span><h2>Data — Market Data<a class="headerlink" href="#module-tensorquantlib.data.market" title="Link to this heading">¶</a></h2>
+<span id="data-market-data"></span><h2>Data: Market Data<a class="headerlink" href="#module-tensorquantlib.data.market" title="Link to this heading">¶</a></h2>
 <p>Market data wrappers using yfinance.</p>
 <p>All functions require the <code class="docutils literal notranslate"><span class="pre">yfinance</span></code> package, which is an optional
 dependency installable via <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">tensorquantlib[data]</span></code>.</p>
@@ -3955,7 +3955,7 @@ dependency installable via <code class="docutils literal notranslate"><span clas
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p>Keys: <code class="docutils literal notranslate"><span class="pre">'dates'</span></code>, <code class="docutils literal notranslate"><span class="pre">'open'</span></code>, <code class="docutils literal notranslate"><span class="pre">'high'</span></code>, <code class="docutils literal notranslate"><span class="pre">'low'</span></code>, <code class="docutils literal notranslate"><span class="pre">'close'</span></code>,
-<code class="docutils literal notranslate"><span class="pre">'volume'</span></code> — each a numpy array.</p>
+<code class="docutils literal notranslate"><span class="pre">'volume'</span></code>, each a numpy array.</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)">dict</a></p>
@@ -4620,8 +4620,8 @@ continuously delta-hedges to remain directionally neutral.  It
 profits when <em>realized</em> volatility exceeds the <em>implied</em> volatility
 embedded in the initial option price.</p>
 <p>Per-step P&amp;L attribution (stored in <code class="docutils literal notranslate"><span class="pre">_greeks_history</span></code>):</p>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>Daily P&amp;L ≈  ½Γ(ΔS)²          (gamma P&amp;L — profits from large moves)
-           + Θ · Δt             (theta P&amp;L — loses time value daily)
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>Daily P&amp;L ≈  ½Γ(ΔS)²          (gamma P&amp;L, profits from large moves)
+           + Θ · Δt             (theta P&amp;L, loses time value daily)
            + residual           (higher-order / hedging error)
 </pre></div>
 </div>
@@ -4828,7 +4828,7 @@ Per-step truncation threshold: <code class="docutils literal notranslate"><span 
 <dd><p>TT-Cross black-box approximation (Oseledets &amp; Tyrtyshnikov, 2010).</p>
 <p>Constructs a Tensor-Train decomposition of a <em>d</em>-dimensional function
 <strong>without forming the full tensor</strong>.  Only queries <code class="docutils literal notranslate"><span class="pre">fn</span></code> at a
-carefully selected set of index combinations — O(d · r² · n) evaluations
+carefully selected set of index combinations, O(d · r² · n) evaluations
 instead of O(n^d) for TT-SVD.</p>
 <p>This makes 6+ asset problems feasible:</p>
 <ul class="simple">
@@ -4940,7 +4940,7 @@ tolerance passed to the SVD truncation after each cross.</p>
 </dl>
 </dd></dl>
 
-<p id="module-tensorquantlib.tt.ops">Tensor-Train operations — evaluation, reconstruction, arithmetic, diagnostics.</p>
+<p id="module-tensorquantlib.tt.ops">Tensor-Train operations: evaluation, reconstruction, arithmetic, diagnostics.</p>
 <dl class="simple">
 <dt>Provides:</dt><dd><ul class="simple">
 <li><p>tt_eval: Evaluate a single element from TT cores</p></li>
@@ -5060,7 +5060,7 @@ Memory usage is O(n1 * n2 * … * nd).</p>
 <span class="sig-prename descclassname"><span class="pre">tensorquantlib.tt.ops.</span></span><span class="sig-name descname"><span class="pre">tt_error</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">cores</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">original</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/tensorquantlib/tt/ops.html#tt_error"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#tensorquantlib.tt.ops.tt_error" title="Link to this definition">¶</a></dt>
 <dd><p>Compute relative Frobenius reconstruction error.</p>
 <p>error = ||A - A_TT||_F / ||A||_F</p>
-<p>WARNING: Requires full tensor reconstruction — only for small tensors.</p>
+<p>WARNING: Requires full tensor reconstruction, only for small tensors.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -5203,7 +5203,7 @@ sequential transfer-matrix contraction. O(d * r_a^2 * r_b^2 * n).</p>
 </dl>
 </dd></dl>
 
-<p id="module-tensorquantlib.tt.surrogate">TT-Surrogate — fast approximate option pricing via Tensor-Train compression.</p>
+<p id="module-tensorquantlib.tt.surrogate">TT-Surrogate: fast approximate option pricing via Tensor-Train compression.</p>
 <dl class="simple">
 <dt>The TTSurrogate class wraps the full pipeline:</dt><dd><ol class="arabic simple">
 <li><p>Build a pricing grid (MC or analytic)</p></li>
@@ -5218,7 +5218,7 @@ builds the full grid.</p>
 <p>Typical usage:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">tensorquantlib.tt.surrogate</span><span class="w"> </span><span class="kn">import</span> <span class="n">TTSurrogate</span>
 
-<span class="c1"># ≤5 assets — TT-SVD on full grid</span>
+<span class="c1"># ≤5 assets, TT-SVD on full grid</span>
 <span class="n">surr</span> <span class="o">=</span> <span class="n">TTSurrogate</span><span class="o">.</span><span class="n">from_basket</span><span class="p">(</span>
     <span class="n">S0_ranges</span><span class="o">=</span><span class="p">[(</span><span class="mi">80</span><span class="p">,</span> <span class="mi">120</span><span class="p">)]</span> <span class="o">*</span> <span class="mi">3</span><span class="p">,</span>
     <span class="n">K</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span> <span class="n">T</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">r</span><span class="o">=</span><span class="mf">0.05</span><span class="p">,</span> <span class="n">sigma</span><span class="o">=</span><span class="p">[</span><span class="mf">0.2</span><span class="p">]</span><span class="o">*</span><span class="mi">3</span><span class="p">,</span>
@@ -5226,7 +5226,7 @@ builds the full grid.</p>
     <span class="n">n_points</span><span class="o">=</span><span class="mi">30</span><span class="p">,</span> <span class="n">eps</span><span class="o">=</span><span class="mf">1e-4</span><span class="p">,</span>
 <span class="p">)</span>
 
-<span class="c1"># 6+ assets — TT-Cross (no full grid)</span>
+<span class="c1"># 6+ assets, TT-Cross (no full grid)</span>
 <span class="n">surr6</span> <span class="o">=</span> <span class="n">TTSurrogate</span><span class="o">.</span><span class="n">from_function</span><span class="p">(</span>
     <span class="n">fn</span><span class="o">=</span><span class="n">my_pricer</span><span class="p">,</span>       <span class="c1"># fn(*integer_indices) -&gt; float</span>
     <span class="n">axes</span><span class="o">=</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="mi">80</span><span class="p">,</span> <span class="mi">120</span><span class="p">,</span> <span class="mi">15</span><span class="p">)]</span> <span class="o">*</span> <span class="mi">6</span><span class="p">,</span>
@@ -5266,7 +5266,7 @@ by mapping continuous spot prices to grid indices via linear interpolation.</p>
 <dl class="py attribute">
 <dt class="sig sig-object py" id="tensorquantlib.tt.surrogate.TTSurrogate.axes">
 <span class="sig-name descname"><span class="pre">axes</span></span><a class="headerlink" href="#tensorquantlib.tt.surrogate.TTSurrogate.axes" title="Link to this definition">¶</a></dt>
-<dd><p>List of 1D arrays — grid points along each asset axis.</p>
+<dd><p>List of 1D arrays, grid points along each asset axis.</p>
 </dd></dl>
 
 <dl class="py attribute">
@@ -5319,7 +5319,7 @@ by mapping continuous spot prices to grid indices via linear interpolation.</p>
 <dt class="sig sig-object py" id="tensorquantlib.tt.surrogate.TTSurrogate.from_basket_analytic">
 <span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">from_basket_analytic</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">S0_ranges</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">K</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">T</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">r</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sigma</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">weights</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_points</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">30</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">eps</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.0001</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_rank</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/tensorquantlib/tt/surrogate.html#TTSurrogate.from_basket_analytic"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#tensorquantlib.tt.surrogate.TTSurrogate.from_basket_analytic" title="Link to this definition">¶</a></dt>
 <dd><p>Build surrogate from analytic basket pricing grid.</p>
-<p>Uses weighted Black-Scholes approximation — fast but approximate.</p>
+<p>Uses weighted Black-Scholes approximation, fast but approximate.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -5373,7 +5373,7 @@ by mapping continuous spot prices to grid indices via linear interpolation.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="tensorquantlib.tt.surrogate.TTSurrogate.from_function">
 <span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">from_function</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">fn</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">axes</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">eps</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.0001</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_rank</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">20</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_sweeps</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">6</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">seed</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">42</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/tensorquantlib/tt/surrogate.html#TTSurrogate.from_function"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#tensorquantlib.tt.surrogate.TTSurrogate.from_function" title="Link to this definition">¶</a></dt>
-<dd><p>Build surrogate via TT-Cross — <strong>no full grid needed</strong>.</p>
+<dd><p>Build surrogate via TT-Cross: <strong>no full grid needed</strong>.</p>
 <p>This is the recommended constructor for <strong>6+ asset</strong> problems.
 TT-Cross samples the pricing function at O(d · r² · n) selected
 index combinations instead of the full n^d grid, making
@@ -5423,10 +5423,10 @@ Default 6 is sufficient for smooth option pricing surfaces.</p></li>
 <p>Uses multi-linear interpolation on the TT grid.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>spots</strong> (<a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.5)"><em>ndarray</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><em>list</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a><em>]</em>) – Spot prices — shape (d,) for single point, (n, d) for batch.</p>
+<dd class="field-odd"><p><strong>spots</strong> (<a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.5)"><em>ndarray</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><em>list</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a><em>]</em>) – Spot prices, shape (d,) for single point, (n, d) for batch.</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>Price(s) — scalar for single, array for batch.</p>
+<dd class="field-even"><p>Price(s), scalar for single, array for batch.</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)">float</a> | <a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.5)"><em>ndarray</em></a></p>
@@ -5441,7 +5441,7 @@ Default 6 is sufficient for smooth option pricing surfaces.</p></li>
 <p>This enables computing Greeks via backward().</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>spots</strong> (<a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.5)"><em>ndarray</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><em>list</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a><em>]</em>) – Spot prices — shape (d,).</p>
+<dd class="field-odd"><p><strong>spots</strong> (<a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.5)"><em>ndarray</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><em>list</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a><em>]</em>) – Spot prices, shape (d,).</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p>Tensor with computed price (supports backward).</p>
@@ -5568,15 +5568,15 @@ and plots them using <code class="docutils literal notranslate"><span class="pre
 
 </dd></dl>
 
-<p id="module-tensorquantlib.tt.pricing">TT-accelerated pricing — build compressed surrogates for MC-based pricers.</p>
+<p id="module-tensorquantlib.tt.pricing">TT-accelerated pricing: build compressed surrogates for MC-based pricers.</p>
 <p>Provides factory functions that build TT-surrogate models by evaluating
 Monte-Carlo pricers on structured grids and compressing via TT-SVD.</p>
 <dl class="simple">
 <dt>Supported pricers:</dt><dd><ul class="simple">
 <li><p>Heston stochastic volatility (<code class="docutils literal notranslate"><span class="pre">heston_surrogate</span></code>)</p></li>
 <li><p>American options via LSM (<code class="docutils literal notranslate"><span class="pre">american_surrogate</span></code>)</p></li>
-<li><p>Exotic options — asian, barrier, lookback (<code class="docutils literal notranslate"><span class="pre">exotic_surrogate</span></code>)</p></li>
-<li><p>Jump-diffusion — Merton analytic (<code class="docutils literal notranslate"><span class="pre">jump_diffusion_surrogate</span></code>)</p></li>
+<li><p>Exotic options, asian, barrier, lookback (<code class="docutils literal notranslate"><span class="pre">exotic_surrogate</span></code>)</p></li>
+<li><p>Jump-diffusion, Merton analytic (<code class="docutils literal notranslate"><span class="pre">jump_diffusion_surrogate</span></code>)</p></li>
 </ul>
 </dd>
 </dl>
@@ -5758,9 +5758,9 @@ via central differences, and reports the maximum relative error.</p>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>‘max_error’: float — maximum relative error across all inputs
+<dd class="field-even"><p>‘max_error’: float, maximum relative error across all inputs
 ‘errors’: list of per-input max relative errors (None if not checked)
-‘passed’: bool — True if max_error &lt; tol</p>
+‘passed’: bool, True if max_error &lt; tol</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>Dict with keys</p>
@@ -5773,7 +5773,7 @@ via central differences, and reports the maximum relative error.</p>
 <span id="visualization"></span><h2>Visualization<a class="headerlink" href="#module-tensorquantlib.viz.plots" title="Link to this heading">¶</a></h2>
 <p>Plotting functions for TensorQuantLib.</p>
 <p>All functions return <code class="docutils literal notranslate"><span class="pre">(fig,</span> <span class="pre">ax)</span></code> tuples so callers can customise further.
-Matplotlib is imported lazily — the rest of the library works without it.</p>
+Matplotlib is imported lazily, the rest of the library works without it.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="tensorquantlib.viz.plots.plot_pricing_surface">
 <span class="sig-prename descclassname"><span class="pre">tensorquantlib.viz.plots.</span></span><span class="sig-name descname"><span class="pre">plot_pricing_surface</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">grid</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">axis_values</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dims</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0,</span> <span class="pre">1)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fixed_indices</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">title</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'Pricing</span> <span class="pre">Surface'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">xlabel</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ylabel</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cmap</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'viridis'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">figsize</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(8,</span> <span class="pre">6)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mode</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'heatmap'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/tensorquantlib/viz/plots.html#plot_pricing_surface"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#tensorquantlib.viz.plots.plot_pricing_surface" title="Link to this definition">¶</a></dt>
@@ -5885,7 +5885,7 @@ Matplotlib is imported lazily — the rest of the library works without it.</p>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p><code class="docutils literal notranslate"><span class="pre">(fig,</span> <span class="pre">ax)</span></code> — second y-axis is <code class="docutils literal notranslate"><span class="pre">ax.twinx()</span></code> if errors given.</p>
+<dd class="field-even"><p><code class="docutils literal notranslate"><span class="pre">(fig,</span> <span class="pre">ax)</span></code>, second y-axis is <code class="docutils literal notranslate"><span class="pre">ax.twinx()</span></code> if errors given.</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)">tuple</a>[matplotlib.figure.Figure, matplotlib.axes.Axes]</p>

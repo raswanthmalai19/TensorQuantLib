@@ -67,7 +67,7 @@
 <li class="toctree-l2"><a class="reference internal" href="#reverse-mode-automatic-differentiation">Reverse-Mode Automatic Differentiation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#black-scholes-model">Black-Scholes Model</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#heston-stochastic-volatility">Heston Stochastic Volatility</a></li>
-<li class="toctree-l2"><a class="reference internal" href="#american-options-longstaff-schwartz">American Options — Longstaff-Schwartz</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#american-options-longstaff-schwartz">American Options: Longstaff-Schwartz</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#basket-options-moment-matching">Basket Options &amp; Moment Matching</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#sabr-model">SABR Model</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#svi-parameterization">SVI Parameterization</a></li>
@@ -122,7 +122,7 @@ is represented in <strong>Tensor-Train (TT) format</strong> as:</p>
 \[T(i_1, \dots, i_d) = G_1(i_1) \, G_2(i_2) \, \cdots \, G_d(i_d)\]</div>
 <p>where each <em>core</em> <span class="math notranslate nohighlight">\(G_k(i_k)\)</span> is an <span class="math notranslate nohighlight">\(r_{k-1} \times r_k\)</span> matrix
 (with <span class="math notranslate nohighlight">\(r_0 = r_d = 1\)</span>).  The integers <span class="math notranslate nohighlight">\(r_k\)</span> are the <strong>TT-ranks</strong>.</p>
-<p><strong>Storage</strong>: <span class="math notranslate nohighlight">\(\sum_k r_{k-1} \, n_k \, r_k\)</span> — linear in <em>d</em> for bounded
+<p><strong>Storage</strong>: <span class="math notranslate nohighlight">\(\sum_k r_{k-1} \, n_k \, r_k\)</span>, linear in <em>d</em> for bounded
 ranks, compared to <span class="math notranslate nohighlight">\(\prod_k n_k\)</span> for the full tensor.</p>
 <section id="tt-svd-algorithm">
 <h3>TT-SVD Algorithm<a class="headerlink" href="#tt-svd-algorithm" title="Link to this heading">¶</a></h3>
@@ -221,7 +221,7 @@ function <span class="math notranslate nohighlight">\(\phi_j(u)\)</span>.</p>
 (Andersen, 2008) for efficient discretisation of the CIR variance path.</p>
 </section>
 <section id="american-options-longstaff-schwartz">
-<h2>American Options — Longstaff-Schwartz<a class="headerlink" href="#american-options-longstaff-schwartz" title="Link to this heading">¶</a></h2>
+<h2>American Options: Longstaff-Schwartz<a class="headerlink" href="#american-options-longstaff-schwartz" title="Link to this heading">¶</a></h2>
 <p>The Longstaff-Schwartz (2001) algorithm prices American options via
 <strong>least-squares Monte Carlo (LSM)</strong>:</p>
 <ol class="arabic simple">
