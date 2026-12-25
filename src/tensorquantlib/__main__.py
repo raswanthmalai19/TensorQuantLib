@@ -235,7 +235,7 @@ def cmd_barrier(args: argparse.Namespace) -> None:
 
 
 def cmd_risk(args: argparse.Namespace) -> None:
-    """Portfolio risk metrics — VaR, CVaR, Sharpe."""
+    """Portfolio risk metrics: VaR, CVaR, Sharpe."""
     import numpy as np
 
     from tensorquantlib.finance.risk import PortfolioRisk, var_mc, var_parametric
@@ -292,7 +292,7 @@ def build_parser() -> argparse.ArgumentParser:
     """Construct the CLI argument parser."""
     parser = argparse.ArgumentParser(
         prog="python -m tensorquantlib",
-        description="TensorQuantLib — quantitative finance toolkit CLI",
+        description="TensorQuantLib: quantitative finance toolkit CLI",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=__doc__,
     )

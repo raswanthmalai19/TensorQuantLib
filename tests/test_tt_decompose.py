@@ -1,11 +1,11 @@
-"""Tests for TT-SVD decomposition — tensorquantlib.tt.decompose."""
+"""Tests for TT-SVD decomposition: tensorquantlib.tt.decompose."""
 
 import numpy as np
 
 from tensorquantlib.tt.decompose import _tt_norm, tt_round, tt_svd
 from tensorquantlib.tt.ops import tt_error, tt_ranks, tt_to_full
 
-# ── helpers ──────────────────────────────────────────────────────────────────
+# helpers
 
 
 def _smooth_tensor(shape, seed=42):
@@ -26,7 +26,7 @@ def _random_tensor(shape, seed=42):
     return rng.standard_normal(shape)
 
 
-# ── tt_svd basics ────────────────────────────────────────────────────────────
+# tt_svd basics
 
 
 class TestTTSVDBasic:
@@ -90,7 +90,7 @@ class TestTTSVDBasic:
         np.testing.assert_allclose(A_rec, A, atol=1e-10)
 
 
-# ── tt_svd compression ──────────────────────────────────────────────────────
+# tt_svd compression
 
 
 class TestTTSVDCompression:
@@ -143,7 +143,7 @@ class TestTTSVDCompression:
         assert max(ranks_tight) >= max(ranks_loose)
 
 
-# ── tt_round ─────────────────────────────────────────────────────────────────
+# tt_round
 
 
 class TestTTRound:
@@ -184,7 +184,7 @@ class TestTTRound:
             assert r <= 3
 
 
-# ── _tt_norm ─────────────────────────────────────────────────────────────────
+# _tt_norm
 
 
 class TestTTNorm:
@@ -210,7 +210,7 @@ class TestTTNorm:
         np.testing.assert_allclose(_tt_norm(cores), np.linalg.norm(A), rtol=1e-10)
 
 
-# ── edge cases ───────────────────────────────────────────────────────────────
+# edge cases
 
 
 class TestTTSVDEdgeCases:

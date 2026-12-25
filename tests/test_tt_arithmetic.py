@@ -13,7 +13,7 @@ from tensorquantlib.tt.ops import (
     tt_to_full,
 )
 
-# ── helpers ──────────────────────────────────────────────────────────────
+# helpers
 
 
 def _random_tensor(*shape: int, seed: int = 42) -> np.ndarray:
@@ -28,7 +28,7 @@ def _make_tt(*shape: int, eps: float = 1e-12, seed: int = 42):
     return T, cores
 
 
-# ── tt_add ───────────────────────────────────────────────────────────────
+# tt_add
 
 
 class TestTTAdd:
@@ -68,7 +68,7 @@ class TestTTAdd:
             tt_add(ca, cb)
 
 
-# ── tt_scale ─────────────────────────────────────────────────────────────
+# tt_scale
 
 
 class TestTTScale:
@@ -99,7 +99,7 @@ class TestTTScale:
         np.testing.assert_array_equal(ca[0], original_first)
 
 
-# ── tt_hadamard ──────────────────────────────────────────────────────────
+# tt_hadamard
 
 
 class TestTTHadamard:
@@ -127,7 +127,7 @@ class TestTTHadamard:
             tt_hadamard(ca, cb)
 
 
-# ── tt_dot ───────────────────────────────────────────────────────────────
+# tt_dot
 
 
 class TestTTDot:
@@ -158,7 +158,7 @@ class TestTTDot:
         assert isinstance(result, float)
 
 
-# ── tt_frobenius_norm ────────────────────────────────────────────────────
+# tt_frobenius_norm
 
 
 class TestTTFrobeniusNorm:
@@ -185,7 +185,7 @@ class TestTTFrobeniusNorm:
         )
 
 
-# ── Cross-operation consistency ──────────────────────────────────────────
+# Cross-operation consistency
 
 
 class TestCrossOperations:

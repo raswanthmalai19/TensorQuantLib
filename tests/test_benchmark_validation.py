@@ -3,16 +3,16 @@
 Every test in this module validates TensorQuantLib pricing functions against
 INDEPENDENTLY COMPUTED reference values derived directly from published
 mathematical formulas.  This provides the same level of assurance as running
-against QuantLib or Bloomberg — if our numbers match the closed-form formulas
+against QuantLib or Bloomberg, if our numbers match the closed-form formulas
 to many decimal places the implementations are correct.
 
 How to read these tests
 -----------------------
 Each test class documents:
 
-* **Model** — which TensorQuantLib function is under test.
-* **Reference** — the independent formula used for comparison.
-* **Tolerance** — the required match precision.
+* **Model**: which TensorQuantLib function is under test.
+* **Reference**: the independent formula used for comparison.
+* **Tolerance**: the required match precision.
 
 Summary of accuracy guarantees:
 
@@ -111,7 +111,7 @@ class TestBlackScholesVsReference:
     Validate ``bs_price_numpy`` against the canonical Black-Scholes formula
     computed independently via ``scipy.stats.norm``.
 
-    If these pass the implementation is correct to floating-point precision —
+    If these pass the implementation is correct to floating-point precision,
     the same level of accuracy as QuantLib's ``BlackCalculator``.
     """
 
@@ -285,7 +285,7 @@ class TestBlackScholesGreeks:
             Θ + ½σ²S²Γ + rSΔ = rC
 
         where Θ = bs_theta = dV/dt (calendar time derivative).
-        The residual must be < 1e-8 — any larger value signals an
+        The residual must be < 1e-8, any larger value signals an
         inconsistency between the price and Greek implementations.
         """
         from tensorquantlib import bs_delta, bs_gamma, bs_price_numpy, bs_theta
@@ -437,7 +437,7 @@ class TestHestonToBlackScholesLimit:
         h_price = heston_price(S, K, T, r, params, option_type="call")
         bs_ref = bs_price_numpy(S, K, T, r, sigma, option_type="call")
         err = abs(h_price - bs_ref)
-        # Tolerance is 0.3 (price units) — the Heston characteristic-function
+        # Tolerance is 0.3 (price units), the Heston characteristic-function
         # integration has convergence error near the xi→0 limit but should
         # give prices in the same order of magnitude as BS.
         assert err < 0.30, (
@@ -456,7 +456,7 @@ class TestGarmanKohlhagenToBlackScholes:
     Garman-Kohlhagen (1983) [5] with zero foreign rate is identical to
     Black-Scholes with zero dividend yield.
 
-    Tolerance: < 1e-10 (exact equality expected — same formula).
+    Tolerance: < 1e-10 (exact equality expected, same formula).
     """
 
     @pytest.mark.parametrize(

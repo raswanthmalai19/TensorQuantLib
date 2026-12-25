@@ -1,4 +1,4 @@
-"""Tests for Black-Scholes pricing and Greeks — analytic vs autograd."""
+"""Tests for Black-Scholes pricing and Greeks: analytic vs autograd."""
 
 import numpy as np
 

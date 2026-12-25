@@ -1,10 +1,10 @@
-"""Tests for TT Surrogate engine — tensorquantlib.tt.surrogate."""
+"""Tests for TT Surrogate engine: tensorquantlib.tt.surrogate."""
 
 import numpy as np
 
 from tensorquantlib.tt.surrogate import TTSurrogate
 
-# ── from_grid ────────────────────────────────────────────────────────────────
+# from_grid
 
 
 class TestFromGrid:
@@ -33,7 +33,7 @@ class TestFromGrid:
                 np.testing.assert_allclose(val, grid[i, j], rtol=1e-6)
 
 
-# ── from_basket_analytic ─────────────────────────────────────────────────────
+# from_basket_analytic
 
 
 class TestFromBasketAnalytic:
@@ -125,7 +125,7 @@ class TestFromBasketAnalytic:
         np.testing.assert_allclose(batch_prices, single_prices, rtol=1e-10)
 
 
-# ── greeks ───────────────────────────────────────────────────────────────────
+# greeks
 
 
 class TestGreeks:
@@ -187,7 +187,7 @@ class TestGreeks:
             assert g_itm["delta"][k] > g_otm["delta"][k]
 
 
-# ── summary / diagnostics ───────────────────────────────────────────────────
+# summary / diagnostics
 
 
 class TestSummary:
@@ -256,7 +256,7 @@ class TestSummary:
         assert "Compression" in captured.out
 
 
-# ── edge cases ───────────────────────────────────────────────────────────────
+# edge cases
 
 
 class TestEdgeCases:

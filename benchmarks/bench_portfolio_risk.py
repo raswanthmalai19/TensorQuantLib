@@ -1,19 +1,19 @@
 """
-Benchmark 3 — Full Portfolio Risk Engine
+Benchmark 3: Full Portfolio Risk Engine
 ==========================================
 Runs a complete risk pipeline on a realistic 10-position options portfolio:
 
-  1. Portfolio Greeks aggregation — delta/gamma/vega/theta/rho across 10 positions.
-  2. Monte Carlo VaR & CVaR — 500,000 GBM paths, two confidence levels.
-  3. Scenario stress test — 9 spot shocks from −30 % to +30 %.
-  4. PortfolioRisk time-series analysis — 5-year daily returns, full risk summary.
-  5. Heston vs Black-Scholes comparison — price and delta discrepancy.
-  6. Heston calibration — fit to a synthetic 5×3 IV surface, RMSE check.
+  1. Portfolio Greeks aggregation, delta/gamma/vega/theta/rho across 10 positions.
+  2. Monte Carlo VaR & CVaR, 500,000 GBM paths, two confidence levels.
+  3. Scenario stress test, 9 spot shocks from −30 % to +30 %.
+  4. PortfolioRisk time-series analysis, 5-year daily returns, full risk summary.
+  5. Heston vs Black-Scholes comparison, price and delta discrepancy.
+  6. Heston calibration, fit to a synthetic 5×3 IV surface, RMSE check.
 
 Why this stresses the M1:
   - var_mc runs GBM with 500 K × 1 paths: the large normal sample + exp/log
     dispatches through Accelerate Veclib (vectorised math).
-  - PortfolioRisk.volatility / sharpe use np.std/mean on 252×5=1260 elements —
+  - PortfolioRisk.volatility / sharpe use np.std/mean on 252×5=1260 elements,
     trivial, but correct.
   - HestonCalibrator.fit calls scipy.optimize.minimize (L-BFGS-B) which uses
     Accelerate LAPACK for its internal Hessian approximation.
@@ -43,7 +43,7 @@ from tensorquantlib.finance.risk import (
 from tensorquantlib.finance.heston import HestonCalibrator, HestonParams, heston_price
 
 DIV  = "─" * 68
-DIV2 = "═" * 68
+DIV2 = "=" * 68
 
 
 def fmt_ms(t: float) -> str:
@@ -54,7 +54,7 @@ def fmt_us(t: float) -> str:
     return f"{t * 1_000_000:.1f} µs"
 
 
-# ── Portfolio definition (10 positions on the same underlying) ───────────────
+# Portfolio definition (10 positions on the same underlying)
 S    = 100.0
 r    = 0.05
 q    = 0.00
@@ -77,12 +77,12 @@ POSITIONS = [
 ]
 
 print(DIV2)
-print("BENCHMARK 3 — Full Portfolio Risk Engine")
+print("BENCHMARK 3: Full Portfolio Risk Engine")
 print(f"  10-position mixed options portfolio  |  S={S}  r={r}")
 print(DIV2)
 
 # ============================================================================
-# Section 1 — Portfolio Greeks Aggregation
+# Section 1: Portfolio Greeks Aggregation
 # ============================================================================
 print(f"\n[1] Portfolio Greeks Aggregation (10 positions × Black-Scholes)")
 
@@ -98,7 +98,7 @@ print(f"  Net Vega         : {port_greeks['vega']:>12.4f}  ($ per 1-vol-pt move)
 print(f"  Net Theta        : {port_greeks['theta']:>12.4f}  ($ per year time decay)")
 print(f"  Net Rho          : {port_greeks['rho']:>12.4f}  ($ per 1% rate change)")
 
-# ── Delta ladder (sensitivity per $1 move in underlying) ─────────────────────
+# Delta ladder (sensitivity per $1 move in underlying)
 bumps = np.arange(-10, 11, 1)  # -$10 .. +$10
 pv    = np.array([greeks_portfolio(POSITIONS, S=S + b, r=r, q=q)["value"] for b in bumps])
 pnl   = pv - port_greeks["value"]
@@ -111,9 +111,9 @@ for b, pl in zip(bumps[::4], pnl[::4]):       # print every 4th entry for brevit
     print(f"    {b:+4}  {sign}${abs(pl):.0f}   {bar}")
 
 # ============================================================================
-# Section 2 — Monte Carlo VaR & CVaR (500,000 paths)
+# Section 2: Monte Carlo VaR & CVaR (500,000 paths)
 # ============================================================================
-print(f"\n[2] Monte Carlo VaR & CVaR — 500,000 GBM paths")
+print(f"\n[2] Monte Carlo VaR & CVaR: 500,000 GBM paths")
 print(f"    (Apple M1: 500K normal samples + exp via Accelerate Veclib)")
 
 N_VAR_PATHS = 500_000
@@ -138,9 +138,9 @@ print(f"  99% CVaR (ES)   : {cvar99 * 100:.3f}%  = ${cvar99 * abs(pv0):,.0f}")
 print(f"  CVaR ≥ VaR check  : {'PASS' if cvar95 >= var95 and cvar99 >= var99 else 'FAIL'}")
 
 # ============================================================================
-# Section 3 — Scenario Stress Test (9 spot shocks)
+# Section 3: Scenario Stress Test (9 spot shocks)
 # ============================================================================
-print(f"\n[3] Scenario Stress Test — 9 spot shocks")
+print(f"\n[3] Scenario Stress Test: 9 spot shocks")
 
 shocks = [-0.30, -0.20, -0.15, -0.10, -0.05, +0.05, +0.10, +0.20, +0.30]
 scenarios = {f"{'crash' if s < 0 else 'rally'} {s:+.0%}": S * (1 + s) for s in shocks}
@@ -163,9 +163,9 @@ for name, result in stress.items():
           f"{sign}{'█' * min(bar_len, 15)}")
 
 # ============================================================================
-# Section 4 — PortfolioRisk Time-Series Analysis (5-year daily returns)
+# Section 4: PortfolioRisk Time-Series Analysis (5-year daily returns)
 # ============================================================================
-print(f"\n[4] PortfolioRisk — 5-year daily return series (252 × 5 = 1,260 days)")
+print(f"\n[4] PortfolioRisk: 5-year daily return series (252 × 5 = 1,260 days)")
 
 rng = np.random.default_rng(99)
 # Simulate realistic daily returns with a mild drift and realistic vol
@@ -197,9 +197,9 @@ print(f"  CVaR ≥ VaR check (95%) : "
       f"{'PASS' if summary95['cvar_95'] >= summary95['var_95'] else 'FAIL'}")
 
 # ============================================================================
-# Section 5 — Heston vs Black-Scholes Discrepancy
+# Section 5: Heston vs Black-Scholes Discrepancy
 # ============================================================================
-print(f"\n[5] Heston vs Black-Scholes — price & delta discrepancy")
+print(f"\n[5] Heston vs Black-Scholes: price & delta discrepancy")
 print(f"    (stochastic-vol smile effect)")
 
 params = HestonParams(kappa=2.0, theta=0.04, xi=0.5, rho=-0.7, v0=0.04)
@@ -222,9 +222,9 @@ print(f"\n  {len(K_vals)} strikes priced in {fmt_ms(t_heston_scan)}")
 print(f"  (Heston semi-analytic COS integration via scipy.integrate.quad)")
 
 # ============================================================================
-# Section 6 — Heston Calibration to Synthetic IV Surface
+# Section 6: Heston Calibration to Synthetic IV Surface
 # ============================================================================
-print(f"\n[6] Heston Calibration — 5 strikes × 3 maturities IV surface")
+print(f"\n[6] Heston Calibration: 5 strikes × 3 maturities IV surface")
 
 TRUE_PARAMS = HestonParams(kappa=2.5, theta=0.04, xi=0.40, rho=-0.65, v0=0.04)
 K_grid = np.array([90.0,  95.0, 100.0, 105.0, 110.0])

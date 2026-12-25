@@ -1,16 +1,16 @@
 API Reference
 =============
 
-Core — Autodiff Engine
-----------------------
+Core: Autodiff Engine
+---------------------
 
 .. automodule:: tensorquantlib.core.tensor
    :members:
    :undoc-members:
    :show-inheritance:
 
-Finance — Pricing & Greeks
---------------------------
+Finance: Pricing & Greeks
+-------------------------
 
 .. automodule:: tensorquantlib.finance.black_scholes
    :members:
@@ -60,8 +60,8 @@ Finance — Pricing & Greeks
 .. automodule:: tensorquantlib.finance.ir_derivatives
    :members:
 
-Data — Market Data
-------------------
+Data: Market Data
+-----------------
 
 .. automodule:: tensorquantlib.data.market
    :members:

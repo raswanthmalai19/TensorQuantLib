@@ -1,4 +1,4 @@
-"""Tests for second-order automatic differentiation — tensorquantlib.core.second_order."""
+"""Tests for second-order automatic differentiation: tensorquantlib.core.second_order."""
 
 import numpy as np
 
@@ -22,9 +22,7 @@ from tensorquantlib.finance.black_scholes import (
 S, K, T, r, sigma = 100.0, 100.0, 1.0, 0.05, 0.2
 
 
-# ─────────────────────────────────────────────────────────────────────
 # Helpers
-# ─────────────────────────────────────────────────────────────────────
 
 # Weight matrix for quadratic: f(x) = x^T W x
 # W = [[1, 1.5], [1.5, 2]]  →  Hessian H = W + W^T = [[2, 3], [3, 4]]
@@ -48,14 +46,12 @@ def _smooth_2d(x: Tensor) -> Tensor:
     return (x**3).sum() + (x * x).sum()
 
 
-# ─────────────────────────────────────────────────────────────────────
 # hvp tests
-# ─────────────────────────────────────────────────────────────────────
 
 
 class TestHVP:
     def test_quadratic_exact(self):
-        """Hessian of quadratic is constant — HVP should be exact."""
+        """Hessian of quadratic is constant: HVP should be exact."""
         x = Tensor(np.array([1.0, 2.0]))
         v = np.array([1.0, 0.0])
         # H = [[2, 3], [3, 4]], H @ [1, 0] = [2, 3]
@@ -89,9 +85,7 @@ class TestHVP:
         np.testing.assert_allclose(h_ref, expected, atol=1e-7)
 
 
-# ─────────────────────────────────────────────────────────────────────
 # hessian_diag tests
-# ─────────────────────────────────────────────────────────────────────
 
 
 class TestHessianDiag:
@@ -115,9 +109,7 @@ class TestHessianDiag:
         np.testing.assert_allclose(diag, 2.0, atol=1e-7)
 
 
-# ─────────────────────────────────────────────────────────────────────
 # hessian (full matrix) tests
-# ─────────────────────────────────────────────────────────────────────
 
 
 class TestHessian:
@@ -140,9 +132,7 @@ class TestHessian:
         assert H.shape == (2, 2)
 
 
-# ─────────────────────────────────────────────────────────────────────
 # vhp tests
-# ─────────────────────────────────────────────────────────────────────
 
 
 class TestVHP:
@@ -153,9 +143,7 @@ class TestVHP:
         assert np.allclose(hvp(_quadratic, x, v), vhp(_quadratic, x, v), atol=1e-10)
 
 
-# ─────────────────────────────────────────────────────────────────────
 # mixed_partial tests
-# ─────────────────────────────────────────────────────────────────────
 
 
 class TestMixedPartial:
@@ -195,9 +183,7 @@ class TestMixedPartial:
         np.testing.assert_allclose(result, 0.0, atol=1e-5)
 
 
-# ─────────────────────────────────────────────────────────────────────
 # gamma_autograd tests
-# ─────────────────────────────────────────────────────────────────────
 
 
 class TestGammaAutograd:
@@ -229,9 +215,7 @@ class TestGammaAutograd:
         np.testing.assert_allclose(g_call, g_put, rtol=1e-4)
 
 
-# ─────────────────────────────────────────────────────────────────────
 # vanna_autograd tests
-# ─────────────────────────────────────────────────────────────────────
 
 
 class TestVannaAutograd:
@@ -262,9 +246,7 @@ class TestVannaAutograd:
         np.testing.assert_allclose(v_call, v_put, rtol=1e-3)
 
 
-# ─────────────────────────────────────────────────────────────────────
 # volga_autograd tests
-# ─────────────────────────────────────────────────────────────────────
 
 
 class TestVolgaAutograd:
@@ -288,7 +270,7 @@ class TestVolgaAutograd:
         np.testing.assert_allclose(v_auto, v_ana, rtol=1e-2)
 
     def test_volga_equals_vega_derivative(self):
-        """Volga = dVega/dsigma — verify via FD on vega."""
+        """Volga = dVega/dsigma, verify via FD on vega."""
         h = 0.001
 
         def _vega(sig):

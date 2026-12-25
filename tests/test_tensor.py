@@ -1,4 +1,4 @@
-"""Tests for the Tensor class — construction, properties, backward, zero_grad."""
+"""Tests for the Tensor class: construction, properties, backward, zero_grad."""
 
 import numpy as np
 import pytest

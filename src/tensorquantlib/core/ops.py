@@ -38,7 +38,7 @@ from tensorquantlib.core.tensor import tensor_tanh as tanh
 from tensorquantlib.core.tensor import tensor_transpose as transpose
 from tensorquantlib.core.tensor import tensor_where as where
 
-# Legacy aliases kept for backward compatibility (do NOT use in new code —
+# Legacy aliases kept for backward compatibility (do NOT use in new code,
 # they shadow Python built-ins when imported with ``from ops import *``).
 pow = tpow
 sum = tsum

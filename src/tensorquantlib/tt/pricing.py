@@ -1,5 +1,5 @@
 """
-TT-accelerated pricing — build compressed surrogates for MC-based pricers.
+TT-accelerated pricing: build compressed surrogates for MC-based pricers.
 
 Provides factory functions that build TT-surrogate models by evaluating
 Monte-Carlo pricers on structured grids and compressing via TT-SVD.
@@ -7,8 +7,8 @@ Monte-Carlo pricers on structured grids and compressing via TT-SVD.
 Supported pricers:
     - Heston stochastic volatility (``heston_surrogate``)
     - American options via LSM (``american_surrogate``)
-    - Exotic options — asian, barrier, lookback (``exotic_surrogate``)
-    - Jump-diffusion — Merton analytic (``jump_diffusion_surrogate``)
+    - Exotic options, asian, barrier, lookback (``exotic_surrogate``)
+    - Jump-diffusion, Merton analytic (``jump_diffusion_surrogate``)
 
 Usage::
 
@@ -46,7 +46,7 @@ def _build_grid(
     """Evaluate *pricer_fn* on every point of the Cartesian product of *axes*.
 
     Args:
-        axes: List of 1-D arrays — grid ticks per dimension.
+        axes: List of 1-D arrays, grid ticks per dimension.
         pricer_fn: Callable accepting ``*args`` where len(args) == len(axes).
                    Must return a scalar float.
 
@@ -86,7 +86,7 @@ def _make_surrogate(
     )
 
 
-# ── Heston surrogate ───────────────────────────────────────────────────
+# Heston surrogate
 
 
 def heston_surrogate(
@@ -139,7 +139,7 @@ def heston_surrogate(
     return _make_surrogate(axes, pricer, eps, max_rank)
 
 
-# ── American option surrogate ───────────────────────────────────────────
+# American option surrogate
 
 
 def american_surrogate(
@@ -190,7 +190,7 @@ def american_surrogate(
     return _make_surrogate(axes, pricer, eps, max_rank)
 
 
-# ── Exotic option surrogate ─────────────────────────────────────────────
+# Exotic option surrogate
 
 
 def exotic_surrogate(
@@ -273,7 +273,7 @@ def exotic_surrogate(
     return _make_surrogate(axes, pricer, eps, max_rank)
 
 
-# ── Jump-diffusion surrogate ────────────────────────────────────────────
+# Jump-diffusion surrogate
 
 
 def jump_diffusion_surrogate(

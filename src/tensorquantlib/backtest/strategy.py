@@ -155,8 +155,8 @@ class GammaScalpingStrategy(Strategy):
 
     .. code-block:: text
 
-        Daily P&L ≈  ½Γ(ΔS)²          (gamma P&L — profits from large moves)
-                   + Θ · Δt             (theta P&L — loses time value daily)
+        Daily P&L ≈  ½Γ(ΔS)²          (gamma P&L, profits from large moves)
+                   + Θ · Δt             (theta P&L, loses time value daily)
                    + residual           (higher-order / hedging error)
 
     When realized_vol > implied_vol the gamma P&L dominates and the

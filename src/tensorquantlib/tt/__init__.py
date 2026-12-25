@@ -1,4 +1,4 @@
-"""Tensor-Train compression engine — TT-SVD, TT-Cross, evaluation, surrogate pricing."""
+"""Tensor-Train compression engine: TT-SVD, TT-Cross, evaluation, surrogate pricing."""
 
 from .decompose import tt_cross, tt_round, tt_svd
 from .ops import (

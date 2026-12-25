@@ -1,4 +1,4 @@
-"""Tests for all differentiable operations — gradient checks via numerical differences."""
+"""Tests for all differentiable operations: gradient checks via numerical differences."""
 
 import numpy as np
 

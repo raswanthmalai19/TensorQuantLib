@@ -1,5 +1,5 @@
 """
-Black-Scholes option pricing — both NumPy (analytic) and Tensor (autograd) versions.
+Black-Scholes option pricing: both NumPy (analytic) and Tensor (autograd) versions.
 
 Provides:
     - bs_price_numpy: Pure NumPy analytic pricing (ground truth)
@@ -17,7 +17,7 @@ from scipy.stats import norm
 from tensorquantlib.core.tensor import Tensor, tensor_norm_cdf
 
 # ====================================================================== #
-# Analytic Black-Scholes (NumPy) — ground truth
+# Analytic Black-Scholes (NumPy): ground truth
 # ====================================================================== #
 
 
@@ -78,7 +78,7 @@ def bs_price_numpy(
 
 
 # ====================================================================== #
-# Analytic Greeks (NumPy) — for validation
+# Analytic Greeks (NumPy): for validation
 # ====================================================================== #
 
 

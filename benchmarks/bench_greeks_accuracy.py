@@ -1,5 +1,5 @@
 """
-Benchmark 1 — Greeks Accuracy & Speed
+Benchmark 1: Greeks Accuracy & Speed
 ========================================
 Tests the accuracy of autograd-computed Greeks against analytic Black-Scholes
 formulas, and measures throughput on a 10,000-option surface grid.
@@ -8,7 +8,7 @@ Grid: 100 spot prices × 100 volatilities = 10,000 options
 
 Machine target: Apple M1 with NumPy linked to Apple Accelerate (BLAS/LAPACK).
 All vectorised NumPy ops (norm.cdf, norm.pdf, matmul, erf) dispatch through
-Accelerate automatically — no explicit setup required.
+Accelerate automatically, no explicit setup required.
 
 Run from the repo root:
     python -m benchmarks.bench_greeks_accuracy
@@ -35,13 +35,13 @@ from tensorquantlib.finance.black_scholes import (
 from tensorquantlib.finance.greeks import compute_greeks, compute_greeks_vectorized
 from tensorquantlib.core.second_order import second_order_greeks
 
-# ── Fixed option parameters ──────────────────────────────────────────────────
+# Fixed option parameters
 K = 100.0   # ATM strike
 T = 1.0     # 1 year
 r = 0.05    # risk-free rate
 q = 0.0     # no dividends
 
-# ── Grid sizes ─────────────────────────────────────────────────────────────
+# Grid sizes
 N_S     = 100   # spot points per vol slice
 N_SIGMA = 100   # vol levels
 N_SO    = 200   # second-order Greeks batch
@@ -65,7 +65,7 @@ def section(n: int, title: str) -> None:
     print(f"\n[{n}] {title}")
 
 
-# ── Check Accelerate is active ───────────────────────────────────────────────
+# Check Accelerate is active
 try:
     np_config = np.__config__.blas_opt_info   # type: ignore[attr-defined]
     np_blas = "Accelerate" if "accelerate" in str(np_config).lower() else "System"
@@ -73,16 +73,16 @@ except AttributeError:
     np_blas = "unknown (NumPy ≥ 2.0 API diff)"
 
 print(DIV)
-print("BENCHMARK 1 — Greeks Accuracy & Speed")
+print("BENCHMARK 1: Greeks Accuracy & Speed")
 print(f"  {N_S}×{N_SIGMA} option grid  |  K={K}  T={T}  r={r}")
 print(f"  NumPy BLAS: {np_blas}")
 print(DIV)
 
 # ============================================================================
-# Section 1 — Analytic Baseline
+# Section 1: Analytic Baseline
 # Pure vectorised NumPy: dispatch through Accelerate BLAS/Veclib
 # ============================================================================
-section(1, "Analytic BS Greeks — vectorised NumPy (Apple Accelerate)")
+section(1, "Analytic BS Greeks: vectorised NumPy (Apple Accelerate)")
 
 t0 = time.perf_counter()
 an_price = np.zeros((N_S, N_SIGMA))
@@ -108,11 +108,11 @@ print(f"  Gamma  range : [{an_gamma.min():.6f}, {an_gamma.max():.6f}]")
 print(f"  Vega   range : [{an_vega.min():.4f}, {an_vega.max():.4f}]")
 
 # ============================================================================
-# Section 2 — Autograd Delta Accuracy
+# Section 2: Autograd Delta Accuracy
 # compute_greeks_vectorized builds the Tensor graph and calls .backward()
 # verifying the autograd engine matches analytic formulas element-wise.
 # ============================================================================
-section(2, "Autograd Delta accuracy — compute_greeks_vectorized")
+section(2, "Autograd Delta accuracy: compute_greeks_vectorized")
 
 t0 = time.perf_counter()
 ag_delta = np.zeros((N_S, N_SIGMA))
@@ -140,11 +140,11 @@ pass_fail = "PASS" if mae_delta < 1e-6 else "FAIL"
 print(f"  Accuracy test (MAE < 1e-6): {pass_fail}")
 
 # ============================================================================
-# Section 3 — Second-Order Greeks Accuracy
+# Section 3: Second-Order Greeks Accuracy
 # second_order_greeks uses 5 forward evaluations (hybrid semi-analytic).
 # Gamma is compared against the analytic formula; Vanna and Volga are shown.
 # ============================================================================
-section(3, f"Second-Order Greeks — Gamma/Vanna/Volga ({N_SO} random points)")
+section(3, f"Second-Order Greeks: Gamma/Vanna/Volga ({N_SO} random points)")
 
 rng = np.random.default_rng(42)
 so_S   = rng.uniform(70.0, 130.0, N_SO)
@@ -180,10 +180,10 @@ gpass = "PASS" if mae_gamma < 2e-3 else "FAIL"
 print(f"  Accuracy test (MAE < 2e-3): {gpass}  [finite-diff hybrid, ~0.3% of gamma range]")
 
 # ============================================================================
-# Section 4 — Full 5-Greek Compute (Delta/Vega/Gamma/Vanna/Volga via compute_greeks)
+# Section 4: Full 5-Greek Compute (Delta/Vega/Gamma/Vanna/Volga via compute_greeks)
 # compute_greeks = first-order autograd + second_order_greeks in one call.
 # ============================================================================
-section(4, f"Full 5-Greek compute — Delta+Vega+Gamma+Vanna+Volga ({N_FULL} points)")
+section(4, f"Full 5-Greek compute: Delta+Vega+Gamma+Vanna+Volga ({N_FULL} points)")
 
 full_S   = rng.uniform(80.0, 120.0, N_FULL)
 full_sig = rng.uniform(0.10, 0.40,  N_FULL)

@@ -1,4 +1,4 @@
-"""Financial pricing engines — Black-Scholes, basket options, Monte Carlo."""
+"""Financial pricing engines: Black-Scholes, basket options, Monte Carlo."""
 
 from .basket import (
     build_pricing_grid,
@@ -16,7 +16,7 @@ from .black_scholes import (
 )
 from .greeks import compute_greeks, compute_greeks_vectorized
 
-# Lazy submodule access — these are importable via tensorquantlib.finance.<module>
+# Lazy submodule access: these are importable via tensorquantlib.finance.<module>
 # but not eagerly imported to avoid import overhead.
 __all__ = [
     "american",

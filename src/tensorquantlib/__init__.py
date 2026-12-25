@@ -1,11 +1,11 @@
-"""TensorQuantLib — Tensor-Train surrogate pricing engine with autodiff."""
+"""TensorQuantLib: Tensor-Train surrogate pricing engine with autodiff."""
 
 __version__ = "0.3.0"
 __author__ = "TensorQuantLib Contributors"
 
 # ruff: noqa: I001, RUF022  # keep imports and __all__ grouped by domain for readability
 
-# ── Backtesting ──────────────────────────────────────────────────────
+# Backtesting
 from tensorquantlib.backtest import (
     EQUITY_COMM,
     EQUITY_SLIP,
@@ -35,7 +35,7 @@ from tensorquantlib.backtest import (
     win_rate,
 )
 
-# ── Core autograd ───────────────────────────────────────────────────
+# Core autograd
 from tensorquantlib.core.second_order import (
     gamma_autograd,
     hessian,
@@ -58,24 +58,24 @@ from tensorquantlib.core.tensor import (
     tensor_where,
 )
 
-# ── Finance — Greeks ───────────────────────────────────────────────
+# Finance: Greeks
 from tensorquantlib.finance.greeks import compute_greeks, compute_greeks_vectorized
 
-# ── Finance — American Options (LSM) ───────────────────────────────
+# Finance: American Options (LSM)
 from tensorquantlib.finance.american import (
     american_greeks,
     american_option_grid,
     american_option_lsm,
 )
 
-# ── Finance — Basket & Greeks ───────────────────────────────────────
+# Finance: Basket & Greeks
 from tensorquantlib.finance.basket import (
     build_pricing_grid,
     build_pricing_grid_analytic,
     simulate_basket,
 )
 
-# ── Finance — Black-Scholes ─────────────────────────────────────────
+# Finance: Black-Scholes
 from tensorquantlib.finance.black_scholes import (
     bs_delta,
     bs_gamma,
@@ -86,7 +86,7 @@ from tensorquantlib.finance.black_scholes import (
     bs_vega,
 )
 
-# ── Finance — Heston ───────────────────────────────────────────────
+# Finance: Heston
 from tensorquantlib.finance.heston import (
     HestonCalibrator,
     HestonParams,
@@ -95,7 +95,7 @@ from tensorquantlib.finance.heston import (
     heston_price_mc,
 )
 
-# ── Finance — Credit Risk ───────────────────────────────────────────
+# Finance: Credit Risk
 from tensorquantlib.finance.credit import (
     cds_price,
     cds_spread,
@@ -105,10 +105,10 @@ from tensorquantlib.finance.credit import (
     survival_probability,
 )
 
-# ── Finance — FX Options ────────────────────────────────────────────
+# Finance: FX Options
 from tensorquantlib.finance.fx import fx_forward, garman_kohlhagen, gk_greeks, quanto_option
 
-# ── Finance — Implied Volatility ────────────────────────────────────
+# Finance: Implied Volatility
 from tensorquantlib.finance.implied_vol import (
     implied_vol,
     implied_vol_batch,
@@ -116,7 +116,7 @@ from tensorquantlib.finance.implied_vol import (
     iv_surface,
 )
 
-# ── Finance — IR Derivatives (Black76) ──────────────────────────────
+# Finance: IR Derivatives (Black76)
 from tensorquantlib.finance.ir_derivatives import (
     black76_caplet,
     black76_floorlet,
@@ -127,20 +127,20 @@ from tensorquantlib.finance.ir_derivatives import (
     swaption_price,
 )
 
-# ── Finance — Jump-Diffusion Models ─────────────────────────────────
+# Finance: Jump-Diffusion Models
 from tensorquantlib.finance.jump_diffusion import (
     kou_jump_price_mc,
     merton_jump_price,
     merton_jump_price_mc,
 )
 
-# ── Finance — Local Volatility ──────────────────────────────────────
+# Finance: Local Volatility
 from tensorquantlib.finance.local_vol import (
     dupire_local_vol,
     local_vol_mc,
 )
 
-# ── Finance — Interest Rate Models ──────────────────────────────────
+# Finance: Interest Rate Models
 from tensorquantlib.finance.rates import (
     bootstrap_yield_curve,
     cir_bond_price,
@@ -155,7 +155,7 @@ from tensorquantlib.finance.rates import (
     vasicek_yield,
 )
 
-# ── Finance — Exotics ───────────────────────────────────────────────
+# Finance: Exotics
 from tensorquantlib.finance.exotics import (
     asian_geometric_price,
     asian_price_mc,
@@ -171,7 +171,7 @@ from tensorquantlib.finance.exotics import (
     rainbow_price_mc,
 )
 
-# ── Finance — Risk Metrics ──────────────────────────────────────────
+# Finance: Risk Metrics
 from tensorquantlib.finance.risk import (
     OptionPosition,
     PortfolioRisk,
@@ -183,7 +183,7 @@ from tensorquantlib.finance.risk import (
     var_parametric,
 )
 
-# ── Finance — Variance Reduction ────────────────────────────────────
+# Finance: Variance Reduction
 from tensorquantlib.finance.variance_reduction import (
     asian_price_cv,
     bs_price_antithetic,
@@ -193,7 +193,7 @@ from tensorquantlib.finance.variance_reduction import (
     compare_variance_reduction,
 )
 
-# ── Finance — Volatility Surface Models ─────────────────────────────
+# Finance: Volatility Surface Models
 from tensorquantlib.finance.volatility import (
     sabr_calibrate,
     sabr_implied_vol,
@@ -203,7 +203,7 @@ from tensorquantlib.finance.volatility import (
     svi_surface,
 )
 
-# ── TT Compression ──────────────────────────────────────────────────
+# TT Compression
 from tensorquantlib.tt.decompose import tt_cross, tt_round, tt_svd
 from tensorquantlib.tt.ops import (
     tt_add,
@@ -227,7 +227,7 @@ from tensorquantlib.tt.pricing import (
 )
 from tensorquantlib.tt.surrogate import TTSurrogate
 
-# ── Visualization ───────────────────────────────────────────────────
+# Visualization
 from tensorquantlib.viz import plot_greeks_surface, plot_pricing_surface, plot_tt_ranks
 
 __all__ = [
@@ -381,7 +381,7 @@ __all__ = [
     "plot_greeks_surface",
     "plot_pricing_surface",
     "plot_tt_ranks",
-    # Backtesting — engine
+    # Backtesting: engine
     "BacktestEngine",
     "BacktestResult",
     "CommissionModel",
@@ -391,14 +391,14 @@ __all__ = [
     "ILLIQUID_SLIP",
     "SlippageModel",
     "ZERO_COST",
-    # Backtesting — strategies
+    # Backtesting: strategies
     "DeltaGammaHedgeStrategy",
     "DeltaHedgeStrategy",
     "GammaScalpingStrategy",
     "Strategy",
     "StraddleStrategy",
     "Trade",
-    # Backtesting — metrics
+    # Backtesting: metrics
     "annualized_return",
     "calmar_ratio",
     "hedge_efficiency",

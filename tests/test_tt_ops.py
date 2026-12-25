@@ -1,4 +1,4 @@
-"""Tests for TT operations — tensorquantlib.tt.ops."""
+"""Tests for TT operations: tensorquantlib.tt.ops."""
 
 import numpy as np
 import pytest
@@ -14,7 +14,7 @@ from tensorquantlib.tt.ops import (
     tt_to_full,
 )
 
-# ── helpers ──────────────────────────────────────────────────────────────────
+# helpers
 
 
 def _smooth_tensor(shape, seed=42):
@@ -31,7 +31,7 @@ def _random_tensor(shape, seed=42):
     return rng.standard_normal(shape)
 
 
-# ── tt_eval ──────────────────────────────────────────────────────────────────
+# tt_eval
 
 
 class TestTTEval:
@@ -71,7 +71,7 @@ class TestTTEval:
             tt_eval(cores, (0, 0, 0, 0))  # too many
 
 
-# ── tt_eval_batch ────────────────────────────────────────────────────────────
+# tt_eval_batch
 
 
 class TestTTEvalBatch:
@@ -129,7 +129,7 @@ class TestTTEvalBatch:
         np.testing.assert_allclose(batch_vals, expected, atol=1e-10)
 
 
-# ── tt_to_full ───────────────────────────────────────────────────────────────
+# tt_to_full
 
 
 class TestTTToFull:
@@ -154,7 +154,7 @@ class TestTTToFull:
         np.testing.assert_allclose(A_rec, A, atol=1e-10)
 
 
-# ── tt_ranks ─────────────────────────────────────────────────────────────────
+# tt_ranks
 
 
 class TestTTRanks:
@@ -180,7 +180,7 @@ class TestTTRanks:
         assert len(ranks) == len(shape) + 1
 
 
-# ── tt_memory ────────────────────────────────────────────────────────────────
+# tt_memory
 
 
 class TestTTMemory:
@@ -207,7 +207,7 @@ class TestTTMemory:
         assert tt_mem < full_mem
 
 
-# ── tt_error ─────────────────────────────────────────────────────────────────
+# tt_error
 
 
 class TestTTError:
@@ -241,7 +241,7 @@ class TestTTError:
         assert err == 0.0
 
 
-# ── tt_compression_ratio ─────────────────────────────────────────────────────
+# tt_compression_ratio
 
 
 class TestTTCompressionRatio:

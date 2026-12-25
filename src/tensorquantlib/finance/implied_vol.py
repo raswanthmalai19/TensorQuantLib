@@ -81,7 +81,7 @@ def implied_vol(
     if market_price < intrinsic - tol:
         raise ValueError(
             f"market_price={market_price:.6f} is below intrinsic value "
-            f"{intrinsic:.6f} — violates no-arbitrage"
+            f"{intrinsic:.6f}, violates no-arbitrage"
         )
     if market_price > upper_bound + tol:
         raise ValueError(f"market_price={market_price:.6f} exceeds upper bound {upper_bound:.6f}")
@@ -145,12 +145,12 @@ def implied_vol_nr(
         if abs(diff) < tol:
             return sigma
         if abs(vega) < 1e-12:
-            # Vega too small — fall back to Brent
+            # Vega too small: fall back to Brent
             return implied_vol(market_price, S, K, T, r, q=q, option_type=option_type, tol=tol)
         sigma -= diff / vega
         sigma = float(np.clip(sigma, 1e-4, 10.0))
 
-    # Did not converge — try safe Brent
+    # Did not converge: try safe Brent
     return implied_vol(market_price, S, K, T, r, q=q, option_type=option_type, tol=tol)
 
 

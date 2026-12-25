@@ -93,7 +93,7 @@ def cvar(
 ) -> float:
     """Conditional VaR (Expected Shortfall) at confidence level alpha.
 
-    CVaR = E[loss | loss > VaR(alpha)] — the average loss in the worst (1-alpha) tail.
+    CVaR = E[loss | loss > VaR(alpha)], the average loss in the worst (1-alpha) tail.
 
     Args:
         returns: 1-D array of log-returns or P&L.

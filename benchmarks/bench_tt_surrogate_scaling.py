@@ -1,5 +1,5 @@
 """
-Benchmark 2 — TT-Surrogate Scalability
+Benchmark 2: TT-Surrogate Scalability
 =========================================
 Tests the Tensor-Train surrogate pricer scaling from 2 to 5 assets.
 
@@ -9,7 +9,7 @@ For every asset count d ∈ {2, 3, 4, 5} it:
   3. Evaluates 300 random test points and compares against the analytic reference.
   4. Reports: grid size, TT size, compression ratio, ranks, build/compress/eval times.
 
-For d=5 an additional TT-Cross build is run — this never forms the full 3.2 M-entry
+For d=5 an additional TT-Cross build is run, this never forms the full 3.2 M-entry
 grid and shows how the library handles high-dimensional problems.
 
 Why this stresses the M1:
@@ -35,7 +35,7 @@ from tensorquantlib.tt.surrogate import TTSurrogate
 from tensorquantlib.tt.ops import tt_ranks, tt_memory
 from tensorquantlib.finance.basket import build_pricing_grid_analytic
 
-# ── Common option parameters ─────────────────────────────────────────────────
+# Common option parameters
 K       = 100.0
 T       = 1.0
 r       = 0.05
@@ -47,7 +47,7 @@ S_HI    = 120.0  # spot upper bound per asset
 RNG_SEED = 42
 
 DIV  = "─" * 72
-DIV2 = "═" * 72
+DIV2 = "=" * 72
 
 
 def fmt_ms(t: float) -> str:
@@ -59,7 +59,7 @@ def fmt_mb(n_bytes: int) -> str:
 
 
 print(DIV2)
-print("BENCHMARK 2 — TT-Surrogate Scalability  (d = 2 … 5 assets)")
+print("BENCHMARK 2: TT-Surrogate Scalability  (d = 2 … 5 assets)")
 print(f"  Grid: {N_PTS} pts/axis  |  K={K}  T={T}  r={r}  eps={EPS}")
 print(DIV2)
 
@@ -70,7 +70,7 @@ header_cols = ["d", "grid_pts", "grid_MB", "TT_kB", "ratio", "max_rank",
                "build_ms", "compress_ms", "eval_ms/300", "MAE%"]
 rows: list[list[str]] = []
 
-# ── Per-dimension loop ───────────────────────────────────────────────────────
+# Per-dimension loop
 for d in range(2, 6):
     sigma   = [0.20] * d
     weights = [1.0 / d] * d
@@ -80,7 +80,7 @@ for d in range(2, 6):
     print(f"  d = {d} assets  (grid shape: {N_PTS}^{d} = {N_PTS**d:,} points)")
     print(f"{'─'*40}")
 
-    # ── Step 1: Build TT-Surrogate ──────────────────────────────────────────
+    # Step 1: Build TT-Surrogate
     surr = TTSurrogate.from_basket_analytic(
         S0_ranges=ranges,
         K=K, T=T, r=r,
@@ -101,12 +101,12 @@ for d in range(2, 6):
     print(f"  Compression ratio   : {grid_bytes / mem_bytes:.1f}×")
     print(f"  TT ranks            : {ranks}")
 
-    # ── Step 2: Accuracy at N_TEST random test points ───────────────────────
+    # Step 2: Accuracy at N_TEST random test points
     test_spots = rng.uniform(S_LO + 2, S_HI - 2, size=(N_TEST, d))
 
     # Analytic reference (same moment-matching formula used in grid build)
     # Build a tiny per-point reference from build_pricing_grid_analytic at size 2
-    # — faster: just evaluate a new tiny grid around each test point.
+    # Faster: just evaluate a new tiny grid around each test point.
     # FASTER shortcut: call build_pricing_grid_analytic at n_points=2 and
     #   evaluate corner prices … but that's complicated.
     # Instead: build a 1-point "grid" by evaluating the moment-matching formula
@@ -173,10 +173,10 @@ for d in range(2, 6):
         f"{rel_err:.2f}%",
     ])
 
-# ── TT-Cross on d=5 (no full grid) ───────────────────────────────────────────
-print(f"\n{'═'*40}")
+# TT-Cross on d=5 (no full grid)
+print(f"\n{'='*40}")
 print("  TT-Cross (d=5, no full grid) via from_function")
-print(f"{'═'*40}")
+print(f"{'='*40}")
 
 d5 = 5
 sigma5   = [0.20] * d5
@@ -241,9 +241,9 @@ print(f"  Full-grid memory (never  ")
 print(f"    allocated)             : {fmt_mb(full_grid_bytes)}  (NOT built)")
 print(f"  Accuracy vs ref (100pts) : {rel5:.2f}% rel MAE")
 
-# ── Summary Table ─────────────────────────────────────────────────────────────
+# Summary Table
 print(f"\n{DIV}")
-print("BENCHMARK 2 SUMMARY — TT-Surrogate Scaling")
+print("BENCHMARK 2 SUMMARY: TT-Surrogate Scaling")
 col_w = [4, 10, 9, 9, 8, 10, 10, 13, 13, 8]
 header = [h.ljust(w) for h, w in zip(header_cols, col_w)]
 print("  " + " | ".join(header))

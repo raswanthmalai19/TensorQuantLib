@@ -25,10 +25,10 @@ from tensorquantlib.utils.validation import check_grad
 
 def main() -> None:
     print("=" * 50)
-    print("  TensorQuantLib — Autograd Introduction")
+    print("  TensorQuantLib: Autograd Introduction")
     print("=" * 50)
 
-    # ── 1. Scalar computation ──────────────────────────
+    # 1. Scalar computation
     print("\n1. Scalar autodiff: f(x) = x^2 + 3x + 1")
     x = Tensor(np.array(2.0), requires_grad=True)
     f = x ** 2 + x * 3 + 1  # f(2)=11, df/dx=2x+3=7
@@ -37,7 +37,7 @@ def main() -> None:
     print(f"   f(x) = {f.data.item():.1f}")
     print(f"   df/dx = {x.grad.item():.1f}  (expected 7.0)")
 
-    # ── 2. Vector computation ──────────────────────────
+    # 2. Vector computation
     print("\n2. Vector autodiff: f(x) = sum(x^2)")
     x = Tensor(np.array([1.0, 2.0, 3.0]), requires_grad=True)
     f = (x ** 2).sum()  # f = 14, grad = [2, 4, 6]
@@ -46,7 +46,7 @@ def main() -> None:
     print(f"   f(x) = {f.data.item():.1f}")
     print(f"   ∇f = {x.grad}  (expected [2, 4, 6])")
 
-    # ── 3. Matrix operations ──────────────────────────
+    # 3. Matrix operations
     print("\n3. Matrix autodiff: f(A) = sum(A @ b)")
     A = Tensor(np.array([[1.0, 2.0], [3.0, 4.0]]), requires_grad=True)
     b = Tensor(np.array([1.0, 1.0]))
@@ -56,7 +56,7 @@ def main() -> None:
     print(f"   f(A) = {f.data.item():.1f}")
     print(f"   ∇f/∇A =\n{A.grad}")
 
-    # ── 4. Chained ops with exp/log ──────────────────
+    # 4. Chained ops with exp/log
     print("\n4. Chained: f(x) = log(exp(x) + 1)  (softplus)")
     x = Tensor(np.array(1.0), requires_grad=True)
     f = (x.exp() + 1).log()
@@ -66,7 +66,7 @@ def main() -> None:
     print(f"   f(x) = {f.data.item():.4f}")
     print(f"   df/dx = {x.grad.item():.4f}  (sigmoid ≈ 0.7311)")
 
-    # ── 5. Gradient checking ──────────────────────────
+    # 5. Gradient checking
     print("\n5. Gradient check (autograd vs. finite differences)")
 
     def test_fn(a: Tensor, b: Tensor) -> Tensor:

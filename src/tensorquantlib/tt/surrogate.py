@@ -1,5 +1,5 @@
 """
-TT-Surrogate — fast approximate option pricing via Tensor-Train compression.
+TT-Surrogate: fast approximate option pricing via Tensor-Train compression.
 
 The TTSurrogate class wraps the full pipeline:
     1. Build a pricing grid (MC or analytic)
@@ -14,7 +14,7 @@ Typical usage::
 
     from tensorquantlib.tt.surrogate import TTSurrogate
 
-    # ≤5 assets — TT-SVD on full grid
+    # ≤5 assets, TT-SVD on full grid
     surr = TTSurrogate.from_basket(
         S0_ranges=[(80, 120)] * 3,
         K=100, T=1.0, r=0.05, sigma=[0.2]*3,
@@ -22,7 +22,7 @@ Typical usage::
         n_points=30, eps=1e-4,
     )
 
-    # 6+ assets — TT-Cross (no full grid)
+    # 6+ assets, TT-Cross (no full grid)
     surr6 = TTSurrogate.from_function(
         fn=my_pricer,       # fn(*integer_indices) -> float
         axes=[np.linspace(80, 120, 15)] * 6,
@@ -59,7 +59,7 @@ class TTSurrogate:
 
     Attributes:
         cores: List of TT-cores.
-        axes: List of 1D arrays — grid points along each asset axis.
+        axes: List of 1D arrays, grid points along each asset axis.
         n_assets: Number of assets.
         build_time: Time (sec) to build the pricing grid.
         compress_time: Time (sec) to run TT-SVD.
@@ -85,7 +85,7 @@ class TTSurrogate:
         self._original_shape = original_shape
         self._original_nbytes = original_nbytes
 
-    # ── constructors ────────────────────────────────────────────────────
+    # constructors
 
     @classmethod
     def from_grid(
@@ -149,7 +149,7 @@ class TTSurrogate:
     ) -> TTSurrogate:
         """Build surrogate from analytic basket pricing grid.
 
-        Uses weighted Black-Scholes approximation — fast but approximate.
+        Uses weighted Black-Scholes approximation, fast but approximate.
 
         Args:
             S0_ranges: [(lo, hi)] per asset.
@@ -254,7 +254,7 @@ class TTSurrogate:
         n_sweeps: int = 6,
         seed: int = 42,
     ) -> TTSurrogate:
-        """Build surrogate via TT-Cross — **no full grid needed**.
+        """Build surrogate via TT-Cross: **no full grid needed**.
 
         This is the recommended constructor for **6+ asset** problems.
         TT-Cross samples the pricing function at O(d · r² · n) selected
@@ -331,7 +331,7 @@ class TTSurrogate:
             original_nbytes=None,
         )
 
-    # ── evaluation ──────────────────────────────────────────────────────
+    # evaluation
 
     def _spot_to_indices(self, spots: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """Map continuous spot prices to fractional grid indices.
@@ -373,10 +373,10 @@ class TTSurrogate:
         Uses multi-linear interpolation on the TT grid.
 
         Args:
-            spots: Spot prices — shape (d,) for single point, (n, d) for batch.
+            spots: Spot prices, shape (d,) for single point, (n, d) for batch.
 
         Returns:
-            Price(s) — scalar for single, array for batch.
+            Price(s), scalar for single, array for batch.
         """
         spots = np.asarray(spots, dtype=float)
         single = spots.ndim == 1
@@ -410,7 +410,7 @@ class TTSurrogate:
         This enables computing Greeks via backward().
 
         Args:
-            spots: Spot prices — shape (d,).
+            spots: Spot prices, shape (d,).
 
         Returns:
             Tensor with computed price (supports backward).
@@ -506,7 +506,7 @@ class TTSurrogate:
 
         return {"price": price, "delta": delta, "gamma": gamma}
 
-    # ── visualization ────────────────────────────────────────────────────
+    # visualization
 
     def plot_surface(
         self,
@@ -598,7 +598,7 @@ class TTSurrogate:
 
         return plot_tt_ranks(self.cores, **kwargs)  # type: ignore[arg-type]
 
-    # ── diagnostics ─────────────────────────────────────────────────────
+    # diagnostics
 
     def summary(self) -> dict[str, object]:
         """Return diagnostic summary of the surrogate model.

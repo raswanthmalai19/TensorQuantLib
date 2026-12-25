@@ -1,7 +1,7 @@
 """Plotting functions for TensorQuantLib.
 
 All functions return ``(fig, ax)`` tuples so callers can customise further.
-Matplotlib is imported lazily — the rest of the library works without it.
+Matplotlib is imported lazily, the rest of the library works without it.
 """
 
 from __future__ import annotations
@@ -78,7 +78,7 @@ def plot_pricing_surface(
             slicer.append(idx)
 
     Z = grid[tuple(slicer)]
-    # Ensure dims[0] is rows, dims[1] is cols — transpose if needed
+    # Ensure dims[0] is rows, dims[1] is cols, transpose if needed
     if dims[0] > dims[1]:
         Z = Z.T
 
@@ -267,7 +267,7 @@ def plot_compression_vs_tolerance(
         figsize: Figure size.
 
     Returns:
-        ``(fig, ax)`` — second y-axis is ``ax.twinx()`` if errors given.
+        ``(fig, ax)``, second y-axis is ``ax.twinx()`` if errors given.
     """
     plt, _ = _import_mpl()
 

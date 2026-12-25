@@ -219,7 +219,7 @@ def _tt_norm(cores: list[np.ndarray]) -> float:
     # cores[0] shape: (1, n_0, r_0)
     G = cores[0]
     # <G, G> along mode n_0: sum over n_0 of G[:, i, :] ⊗ G[:, i, :]
-    # Result shape: (r_0, r_0) — but since r_left=1 for first core, it's (r_0, r_0)
+    # Result shape: (r_0, r_0), but since r_left=1 for first core, it's (r_0, r_0)
     r_0 = G.shape[2]
     Z = np.zeros((r_0, r_0))
     for i in range(G.shape[1]):
@@ -237,12 +237,12 @@ def _tt_norm(cores: list[np.ndarray]) -> float:
             Z_new += slice_k.T @ Z @ slice_k
         Z = Z_new
 
-    # Z is now (1, 1) — the squared norm
+    # Z is now (1, 1): the squared norm
     return float(np.sqrt(float(Z.item())))
 
 
 # ======================================================================
-# TT-Cross (black-box approximation — no full tensor needed)
+# TT-Cross (black-box approximation: no full tensor needed)
 # ======================================================================
 
 
@@ -268,7 +268,7 @@ def _maxvol_greedy(A: np.ndarray, r: int, rng: np.random.Generator) -> np.ndarra
     idx: np.ndarray = piv[:r].copy()
 
     # Iterative improvement: swap rows to increase abs(det)
-    # B = A @ inv(A[idx, :]) — each row B[i] represents how much
+    # B = A @ inv(A[idx, :]), each row B[i] represents how much
     # row i is "outside" the current selection
     sub = A[idx, :]  # (r, k_cols)
     try:
@@ -295,10 +295,10 @@ def _maxvol_greedy(A: np.ndarray, r: int, rng: np.random.Generator) -> np.ndarra
 
 def _eval_fiber(
     fn: Callable[..., float],
-    left_idx: np.ndarray,  # shape (r_l, k)  — left multi-indices
+    left_idx: np.ndarray,  # shape (r_l, k), left multi-indices
     k: int,  # current mode position (0-based)
     n_k: int,  # size of mode k
-    right_idx: np.ndarray,  # shape (r_r, d-k-1)  — right multi-indices
+    right_idx: np.ndarray,  # shape (r_r, d-k-1), right multi-indices
     d: int,
 ) -> np.ndarray:
     """Evaluate fn on all (left × {0..n_k-1} × right) index combinations.
@@ -327,8 +327,8 @@ def _eval_fiber(
 
 def _eval_interface(
     fn: Callable[..., float],
-    left_idx: np.ndarray,  # shape (r_l, k+1) — left pivots at next boundary
-    right_idx: np.ndarray,  # shape (r_r, d-k-1) — right pivots at current boundary
+    left_idx: np.ndarray,  # shape (r_l, k+1), left pivots at next boundary
+    right_idx: np.ndarray,  # shape (r_r, d-k-1), right pivots at current boundary
     d: int,
 ) -> np.ndarray:
     """Evaluate fn on all (left × right) combinations.
@@ -361,7 +361,7 @@ def tt_cross(
 
     Constructs a Tensor-Train decomposition of a *d*-dimensional function
     **without forming the full tensor**.  Only queries ``fn`` at a
-    carefully selected set of index combinations — O(d · r² · n) evaluations
+    carefully selected set of index combinations, O(d · r² · n) evaluations
     instead of O(n^d) for TT-SVD.
 
     This makes 6+ asset problems feasible:
@@ -449,7 +449,7 @@ def tt_cross(
     # ------------------------------------------------------------------
     r_init = min(2, max_rank)
 
-    # J[k] — right pivots at interface k → k+1
+    # J[k], right pivots at interface k → k+1
     # Each row of J[k] is a (d-k-1)-dimensional multi-index.
     J: list[np.ndarray] = []
     for k in range(d - 1):
@@ -465,8 +465,8 @@ def tt_cross(
 
     # ------------------------------------------------------------------
     # Step 2: Left-to-right sweep to build left pivot sets left_pivots[k]
-    # left_pivots[k] — left pivots at interface k-1 → k, shape (r_k, k)
-    # left_pivots[0] is a single "empty" index — the left boundary has rank 1.
+    # left_pivots[k], left pivots at interface k-1 → k, shape (r_k, k)
+    # left_pivots[0] is a single "empty" index, the left boundary has rank 1.
     # ------------------------------------------------------------------
     left_pivots: list[np.ndarray] = [np.zeros((1, 0), dtype=int)]
 

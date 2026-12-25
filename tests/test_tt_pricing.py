@@ -12,7 +12,7 @@ from tensorquantlib.tt.pricing import (
 
 
 class TestJumpDiffusionSurrogate:
-    """Jump-diffusion surrogate (analytic — fastest to build)."""
+    """Jump-diffusion surrogate (analytic: fastest to build)."""
 
     def test_builds_and_evaluates(self):
         surr = jump_diffusion_surrogate(
@@ -92,7 +92,7 @@ class TestJumpDiffusionSurrogate:
 
 
 class TestExoticSurrogate:
-    """Exotic option surrogate (Asian — MC-based, moderate speed)."""
+    """Exotic option surrogate (Asian: MC-based, moderate speed)."""
 
     def test_asian_builds(self):
         surr = exotic_surrogate(
@@ -140,7 +140,7 @@ class TestExoticSurrogate:
 
 
 class TestAmericanSurrogate:
-    """American option surrogate — LSM MC."""
+    """American option surrogate: LSM MC."""
 
     def test_builds_and_evaluates(self):
         surr = american_surrogate(
@@ -172,7 +172,7 @@ class TestAmericanSurrogate:
 
 
 class TestHestonSurrogate:
-    """Heston MC surrogate — slowest, use small grid."""
+    """Heston MC surrogate: slowest, use small grid."""
 
     def test_builds_and_evaluates(self):
         surr = heston_surrogate(

@@ -18,16 +18,16 @@ less prone to numerical noise.
 
 Public API
 ----------
-hvp(fn, x, v, eps)          — Hessian-vector product  H(fn,x) @ v
-hessian_diag(fn, x, eps)    — Diagonal of Hessian     diag(H)
-hessian(fn, x, eps)         — Full Hessian matrix      H ∈ R^{n×n}
-vhp(fn, x, v, eps)          — v^T @ H  (= hvp for symmetric H)
+hvp(fn, x, v, eps)          : Hessian-vector product  H(fn,x) @ v
+hessian_diag(fn, x, eps)    : Diagonal of Hessian     diag(H)
+hessian(fn, x, eps)         : Full Hessian matrix      H ∈ R^{n×n}
+vhp(fn, x, v, eps)          : v^T @ H  (= hvp for symmetric H)
 
 Financial convenience wrappers
 -------------------------------
-gamma_autograd(price_fn, S, **kwargs)   — d²price/dS²  (Gamma)
-vanna_autograd(price_fn, S, sigma, ...) — d²price/dS dσ (Vanna)
-volga_autograd(price_fn, sigma, ...)    — d²price/dσ²   (Volga/Vomma)
+gamma_autograd(price_fn, S, **kwargs)   : d²price/dS²  (Gamma)
+vanna_autograd(price_fn, S, sigma, ...) : d²price/dS dσ (Vanna)
+volga_autograd(price_fn, sigma, ...)    : d²price/dσ²   (Volga/Vomma)
 """
 
 from __future__ import annotations

@@ -105,7 +105,7 @@ class Tensor:
         self.grad = None
 
     # ------------------------------------------------------------------ #
-    # Dunder methods — delegate to ops module functions
+    # Dunder methods: delegate to ops module functions
     # ------------------------------------------------------------------ #
     def __add__(self, other: object) -> Tensor:
         other = _ensure_tensor(other)

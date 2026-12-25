@@ -29,10 +29,10 @@ from tensorquantlib.tt.ops import (
 
 def main() -> None:
     print("=" * 60)
-    print("  TensorQuantLib — TT Compression Demo")
+    print("  TensorQuantLib: TT Compression Demo")
     print("=" * 60)
 
-    # ── 1. Build a smooth test tensor ──────────────────
+    # 1. Build a smooth test tensor
     print("\n1. Build a 4D test tensor (smooth function)")
     n = 20
     x = [np.linspace(0, 1, n) for _ in range(4)]
@@ -43,7 +43,7 @@ def main() -> None:
     print(f"   Full tensor size: {A.nbytes / 1024:.1f} KB")
     print(f"   Frobenius norm: {np.linalg.norm(A):.6f}")
 
-    # ── 2. TT-SVD compression ──────────────────────────
+    # 2. TT-SVD compression
     print("\n2. TT-SVD compression (eps=1e-6)")
     cores = tt_svd(A, eps=1e-6)
     ranks = tt_ranks(cores)
@@ -55,7 +55,7 @@ def main() -> None:
     print(f"   Compression ratio: {ratio:.1f}×")
     print(f"   Relative error: {error:.2e}")
 
-    # ── 3. Varying tolerance ──────────────────────────
+    # 3. Varying tolerance
     print("\n3. Compression vs. tolerance")
     print(f"   {'eps':>10s}  {'Max Rank':>8s}  {'Memory KB':>10s}  {'Ratio':>8s}  {'Error':>10s}")
     print(f"   {'─' * 10}  {'─' * 8}  {'─' * 10}  {'─' * 8}  {'─' * 10}")
@@ -67,7 +67,7 @@ def main() -> None:
         e = tt_error(c, A)
         print(f"   {eps:10.0e}  {max(r):8d}  {m / 1024:10.2f}  {cr:8.1f}  {e:10.2e}")
 
-    # ── 4. TT rounding ────────────────────────────────
+    # 4. TT rounding
     print("\n4. TT rounding (recompress to lower rank)")
     cores_fine = tt_svd(A, eps=1e-10)
     print(f"   Before rounding: ranks = {tt_ranks(cores_fine)}")
@@ -75,7 +75,7 @@ def main() -> None:
     print(f"   After rounding:  ranks = {tt_ranks(cores_rounded)}")
     print(f"   Rounding error: {tt_error(cores_rounded, A):.2e}")
 
-    # ── 5. TT arithmetic ──────────────────────────────
+    # 5. TT arithmetic
     print("\n5. TT arithmetic")
     # Build a second tensor
     B = np.sin(grid[0]) * np.cos(grid[1]) * np.exp(-grid[2]) * (1 + grid[3])

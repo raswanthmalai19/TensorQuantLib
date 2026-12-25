@@ -42,7 +42,7 @@ from tensorquantlib.viz import (
     plot_pricing_surface,
 )
 
-# ── Tensor edge cases ──────────────────────────────────────────────────
+# Tensor edge cases
 
 
 class TestTensorEdgeCases:
@@ -165,7 +165,7 @@ class TestTensorEdgeCases:
         np.testing.assert_allclose(b.grad, np.array([[4.0], [6.0]]))
 
 
-# ── Basket validation edge cases ───────────────────────────────────────
+# Basket validation edge cases
 
 
 class TestBasketValidation:
@@ -233,7 +233,7 @@ class TestBasketValidation:
         assert price > 0  # should still compute
 
 
-# ── Black-Scholes put theta & rho ──────────────────────────────────────
+# Black-Scholes put theta & rho
 
 
 class TestBSPutGreeks:
@@ -252,7 +252,7 @@ class TestBSPutGreeks:
         assert float(rho_put) < 0
 
 
-# ── Greeks edge cases ──────────────────────────────────────────────────
+# Greeks edge cases
 
 
 class TestGreeksEdgeCases:
@@ -287,7 +287,7 @@ class TestGreeksEdgeCases:
         assert result["vega"][0] > 0
 
 
-# ── Validation edge cases ──────────────────────────────────────────────
+# Validation edge cases
 
 
 class TestValidationEdgeCases:
@@ -312,7 +312,7 @@ class TestValidationEdgeCases:
         assert result["errors"][1] is None  # b has no gradient
 
 
-# ── TT decomposition edge cases ───────────────────────────────────────
+# TT decomposition edge cases
 
 
 class TestTTDecomposeEdgeCases:
@@ -344,7 +344,7 @@ class TestTTDecomposeEdgeCases:
         np.testing.assert_array_equal(result[0], cores[0])
 
 
-# ── TT ops error paths ────────────────────────────────────────────────
+# TT ops error paths
 
 
 class TestTTOpsErrors:
@@ -382,7 +382,7 @@ class TestTTOpsErrors:
             tt_add(a, b)
 
 
-# ── Surrogate edge cases ──────────────────────────────────────────────
+# Surrogate edge cases
 
 
 class TestSurrogateEdgeCases:
@@ -439,7 +439,7 @@ class TestSurrogateEdgeCases:
         assert summary["compression_ratio"] > 0
 
 
-# ── Viz edge cases ─────────────────────────────────────────────────────
+# Viz edge cases
 
 
 class TestVizEdgeCases:

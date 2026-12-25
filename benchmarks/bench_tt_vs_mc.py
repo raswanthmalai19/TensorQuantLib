@@ -69,7 +69,7 @@ def benchmark_compression_vs_tolerance():
 def benchmark_evaluation_speed():
     """Compare TT evaluation speed vs direct grid indexing."""
     print("\n" + "=" * 70)
-    print("  Benchmark 2: Evaluation Speed — TT vs Direct Grid")
+    print("  Benchmark 2: Evaluation Speed, TT vs Direct Grid")
     print("=" * 70)
 
     for n_assets in [2, 3, 4]:
@@ -189,7 +189,7 @@ def benchmark_memory_scaling():
 
 def main():
     print("\n" + "=" * 70)
-    print("  TensorQuantLib — Benchmark Suite")
+    print("  TensorQuantLib: Benchmark Suite")
     print("=" * 70)
 
     benchmark_compression_vs_tolerance()

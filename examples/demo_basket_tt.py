@@ -33,7 +33,7 @@ def separator(title: str):
 
 
 def demo_2asset():
-    """2-asset basket — quick demo."""
+    """2-asset basket: quick demo."""
     separator("Demo 1: 2-Asset Basket Call (Analytic Grid)")
 
     surr = TTSurrogate.from_basket_analytic(
@@ -80,7 +80,7 @@ def demo_2asset():
 
 
 def demo_3asset():
-    """3-asset basket — demonstrates TT compression advantage."""
+    """3-asset basket: demonstrates TT compression advantage."""
     separator("Demo 2: 3-Asset Basket Call (Analytic Grid)")
 
     surr = TTSurrogate.from_basket_analytic(
@@ -125,7 +125,7 @@ def demo_3asset():
 
 
 def demo_5asset():
-    """5-asset basket — shows scalability."""
+    """5-asset basket: shows scalability."""
     separator("Demo 3: 5-Asset Basket Call (Analytic Grid, 15 pts/axis)")
 
     # Use fewer grid points to keep build time reasonable
@@ -166,7 +166,7 @@ def demo_5asset():
 
 def demo_autograd_greeks():
     """Demonstrate autograd-based Greeks on a single-asset Black-Scholes."""
-    separator("Demo 4: Autograd Greeks — Black-Scholes Validation")
+    separator("Demo 4: Autograd Greeks, Black-Scholes Validation")
 
     from tensorquantlib.finance.black_scholes import bs_price_tensor, bs_delta, bs_gamma
     from tensorquantlib.core.tensor import Tensor
@@ -208,7 +208,7 @@ def demo_autograd_greeks():
 
 def main():
     print("\n" + "=" * 60)
-    print("  TensorQuantLib — TT-Surrogate Pricing Engine Demo")
+    print("  TensorQuantLib: TT-Surrogate Pricing Engine Demo")
     print("=" * 60)
 
     demo_2asset()

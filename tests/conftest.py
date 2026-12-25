@@ -6,7 +6,7 @@ import pytest
 from tensorquantlib.core.tensor import Tensor
 from tensorquantlib.tt.decompose import tt_svd
 
-# ── Random number generator (reproducible) ───────────────────────────────
+# Random number generator (reproducible)
 
 
 @pytest.fixture
@@ -15,7 +15,7 @@ def rng():
     return np.random.default_rng(42)
 
 
-# ── Tensor fixtures ──────────────────────────────────────────────────────
+# Tensor fixtures
 
 
 @pytest.fixture
@@ -36,7 +36,7 @@ def matrix_tensor():
     return Tensor([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]], requires_grad=True)
 
 
-# ── Market parameter fixtures ───────────────────────────────────────────
+# Market parameter fixtures
 
 
 @pytest.fixture
@@ -65,7 +65,7 @@ def basket_params():
     }
 
 
-# ── TT-core fixtures ────────────────────────────────────────────────────
+# TT-core fixtures
 
 
 @pytest.fixture

@@ -1,4 +1,4 @@
-"""Tests for market data module (fully mocked — no real API calls)."""
+"""Tests for market data module (fully mocked: no real API calls)."""
 
 from __future__ import annotations
 

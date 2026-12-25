@@ -79,9 +79,9 @@ def check_grad(
 
     Returns:
         Dict with keys:
-            'max_error': float — maximum relative error across all inputs
+            'max_error': float, maximum relative error across all inputs
             'errors': list of per-input max relative errors (None if not checked)
-            'passed': bool — True if max_error < tol
+            'passed': bool, True if max_error < tol
     """
     # Zero existing gradients
     for inp in inputs:

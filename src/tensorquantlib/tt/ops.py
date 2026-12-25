@@ -1,5 +1,5 @@
 """
-Tensor-Train operations — evaluation, reconstruction, arithmetic, diagnostics.
+Tensor-Train operations: evaluation, reconstruction, arithmetic, diagnostics.
 
 Provides:
     - tt_eval: Evaluate a single element from TT cores
@@ -164,7 +164,7 @@ def tt_error(
 
     error = ||A - A_TT||_F / ||A||_F
 
-    WARNING: Requires full tensor reconstruction — only for small tensors.
+    WARNING: Requires full tensor reconstruction, only for small tensors.
 
     Args:
         cores: List of TT-cores.

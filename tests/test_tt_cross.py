@@ -1,4 +1,4 @@
-"""Tests for TT-Cross black-box approximation — tensorquantlib.tt.decompose."""
+"""Tests for TT-Cross black-box approximation: tensorquantlib.tt.decompose."""
 
 import numpy as np
 import pytest
@@ -7,9 +7,7 @@ from tensorquantlib.tt.decompose import tt_cross
 from tensorquantlib.tt.ops import tt_eval, tt_ranks, tt_to_full
 from tensorquantlib.tt.surrogate import TTSurrogate
 
-# ─────────────────────────────────────────────────────────────────────
-# Reference functions (analytical, smooth — should compress well)
-# ─────────────────────────────────────────────────────────────────────
+# Reference functions (analytical, smooth: should compress well)
 
 
 def _make_trig_fn(axes):
@@ -46,9 +44,7 @@ def _make_product_fn(axes):
     return fn
 
 
-# ─────────────────────────────────────────────────────────────────────
 # Basic shape and rank tests
-# ─────────────────────────────────────────────────────────────────────
 
 
 class TestTTCrossBasic:
@@ -91,14 +87,12 @@ class TestTTCrossBasic:
             assert core.shape[2] <= max_rank, f"Right rank of core {k} exceeds max_rank"
 
 
-# ─────────────────────────────────────────────────────────────────────
 # Accuracy tests (cross vs reference on small grids)
-# ─────────────────────────────────────────────────────────────────────
 
 
 class TestTTCrossAccuracy:
     def test_product_function_low_error(self):
-        """Product function has exact TT rank 1 — TT-Cross should be nearly exact."""
+        """Product function has exact TT rank 1: TT-Cross should be nearly exact."""
         n = 12
         axes = [np.linspace(1.0, 2.0, n)] * 3
         fn = _make_product_fn(axes)
@@ -113,7 +107,7 @@ class TestTTCrossAccuracy:
         assert rel_err < 0.01, f"Product function relative error too large: {rel_err:.4e}"
 
     def test_sum_function_low_error(self):
-        """Sum function has TT rank 2 — should be captured exactly up to floating point."""
+        """Sum function has TT rank 2: should be captured exactly up to floating point."""
         n = 10
         axes = [np.linspace(0.0, 1.0, n)] * 3
         fn = _make_sum_fn(axes)
@@ -161,9 +155,7 @@ class TestTTCrossAccuracy:
             assert abs(got - expected) < 0.5, f"Point {idx}: expected {expected:.4f}, got {got:.4f}"
 
 
-# ─────────────────────────────────────────────────────────────────────
 # High-dimensional test (the main motivation for TT-Cross)
-# ─────────────────────────────────────────────────────────────────────
 
 
 class TestTTCross6D:
@@ -210,9 +202,7 @@ class TestTTCross6D:
             assert np.isfinite(val), f"tt_eval returned non-finite at {idx}"
 
 
-# ─────────────────────────────────────────────────────────────────────
 # TTSurrogate.from_function() tests
-# ─────────────────────────────────────────────────────────────────────
 
 
 class TestTTSurrogateFromFunction:
@@ -257,9 +247,7 @@ class TestTTSurrogateFromFunction:
             TTSurrogate.from_function(lambda i: float(i), axes)
 
 
-# ─────────────────────────────────────────────────────────────────────
 # Input validation
-# ─────────────────────────────────────────────────────────────────────
 
 
 class TestTTCrossValidation:

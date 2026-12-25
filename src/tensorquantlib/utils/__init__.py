@@ -1,4 +1,4 @@
-"""Utilities — gradient validation and numerical checking."""
+"""Utilities: gradient validation and numerical checking."""
 
 from .validation import check_grad, numerical_gradient
 

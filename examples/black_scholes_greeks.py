@@ -28,13 +28,13 @@ from tensorquantlib.finance.greeks import compute_greeks, compute_greeks_vectori
 
 def main() -> None:
     print("=" * 60)
-    print("  TensorQuantLib — Black-Scholes Greeks")
+    print("  TensorQuantLib: Black-Scholes Greeks")
     print("=" * 60)
 
     # Option parameters
     S, K, T, r, sigma = 100.0, 100.0, 1.0, 0.05, 0.2
 
-    # ── 1. Analytic price ──────────────────────────────
+    # 1. Analytic price
     print("\n1. Analytic Black-Scholes price")
     call_price = bs_price_numpy(S, K, T, r, sigma)
     put_price = bs_price_numpy(S, K, T, r, sigma, option_type="put")
@@ -43,7 +43,7 @@ def main() -> None:
     print(f"   Put-Call parity check: C - P = {float(call_price - put_price):.4f}"
           f"  (expected {S - K * np.exp(-r * T):.4f})")
 
-    # ── 2. Analytic Greeks ──────────────────────────────
+    # 2. Analytic Greeks
     print("\n2. Analytic Greeks (call)")
     print(f"   Delta: {float(bs_delta(S, K, T, r, sigma)):+.6f}")
     print(f"   Gamma: {float(bs_gamma(S, K, T, r, sigma)):+.6f}")
@@ -51,7 +51,7 @@ def main() -> None:
     print(f"   Theta: {float(bs_theta(S, K, T, r, sigma)):+.6f}")
     print(f"   Rho:   {float(bs_rho(S, K, T, r, sigma)):+.6f}")
 
-    # ── 3. Autograd Greeks ──────────────────────────────
+    # 3. Autograd Greeks
     print("\n3. Autograd Greeks (via Tensor backprop)")
     greeks = compute_greeks(bs_price_tensor, S, K, T, r, sigma)
     print(f"   Price: {greeks['price']:.4f}")
@@ -59,7 +59,7 @@ def main() -> None:
     print(f"   Vega:  {greeks['vega']:+.6f}")
     print(f"   Gamma: {greeks['gamma']:+.6f}")
 
-    # ── 4. Comparison ──────────────────────────────────
+    # 4. Comparison
     print("\n4. Analytic vs. Autograd comparison")
     delta_analytic = float(bs_delta(S, K, T, r, sigma))
     delta_autograd = greeks["delta"]
@@ -73,7 +73,7 @@ def main() -> None:
     print(f"   Gamma autograd:  {gamma_autograd:+.6f}")
     print(f"   Difference:      {abs(gamma_analytic - gamma_autograd):.2e}")
 
-    # ── 5. Vectorized Greeks ────────────────────────────
+    # 5. Vectorized Greeks
     print("\n5. Vectorized Greeks across spot prices")
     S_array = np.linspace(80, 120, 9)
     vec = compute_greeks_vectorized(bs_price_tensor, S_array, K, T, r, sigma)

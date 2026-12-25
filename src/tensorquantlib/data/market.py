@@ -61,7 +61,7 @@ def get_historical_prices(ticker: str, start: str, end: str) -> dict[str, np.nda
     -------
     dict
         Keys: ``'dates'``, ``'open'``, ``'high'``, ``'low'``, ``'close'``,
-        ``'volume'`` — each a numpy array.
+        ``'volume'``, each a numpy array.
     """
     yf = _import_yfinance()
     t = yf.Ticker(ticker)
