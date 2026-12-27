@@ -5,7 +5,7 @@ The TTSurrogate class wraps the full pipeline:
     1. Build a pricing grid (MC or analytic)
     2. Compress it with TT-SVD
     3. Evaluate prices at arbitrary points via TT interpolation
-    4. Compute Greeks via autograd through the surrogate
+    4. Compute Greeks from central differences on the surrogate
 
 For 6+ assets, use from_function() which applies TT-Cross and never
 builds the full grid.
@@ -286,13 +286,12 @@ class TTSurrogate:
             of assets.  ``axes[k][i]`` gives the spot price at index ``i``
             for asset ``k``.
         eps : float
-            Relative accuracy target passed to TT-Cross.
+            Target relative error, checked at 200 random grid points.
         max_rank : int
             Hard upper bound on TT-ranks.  Increase if accuracy is
             insufficient; decrease if speed is the priority.
         n_sweeps : int
-            Number of left-to-right + right-to-left alternating sweeps.
-            Default 6 is sufficient for smooth option pricing surfaces.
+            Largest number of sweeps. It stops earlier once ``eps`` is reached.
         seed : int
             Random seed for TT-Cross initialisation.
 
@@ -307,8 +306,6 @@ class TTSurrogate:
             raise ValueError("from_function requires at least 2 axes (2 assets)")
 
         shape = tuple(len(a) for a in axes)
-        # Total function evaluations (approximate)
-        _n_evals = len(axes) * max_rank**2 * max(shape)
 
         t0 = time.perf_counter()
         cores = tt_cross(
@@ -461,50 +458,40 @@ class TTSurrogate:
         return result
 
     def greeks(self, spots: Union[np.ndarray, list[float]], h: float = 1e-4) -> dict[str, object]:
-        """Compute Greeks via autograd through the surrogate.
+        """Compute Greeks from central differences on the surrogate.
 
-        Delta: ∂price/∂S_i for each asset (via autograd).
-        Gamma: (Delta(S+h) - Delta(S-h)) / 2h (finite-diff on Delta).
+        Between grid points the surrogate is a straight line, which has no
+        Gamma of its own, so the bump is never smaller than one grid cell. Closer
+        than one bump to the edge, the Greeks are taken one bump inside.
 
         Args:
             spots: Spot prices (1D).
-            h: Relative bump for Gamma (h_abs = S_i * h).
+            h: Smallest relative bump (h_abs = S_i * h).
 
         Returns:
             Dict with 'price', 'delta' (array), 'gamma' (array).
         """
         spots = np.asarray(spots, dtype=float)
         d = len(spots)
-
-        # Delta via autograd
-        price_t = self.evaluate_tensor(spots)
-        price_t.backward()
-
-        price = price_t.item()
-        delta = np.zeros(d)
-        for _k in range(d):
-            # delta[k] = ∂price/∂S_k
-            # We need to trace through from evaluate_tensor
-            pass
-
-        # Use finite differences for both delta and gamma (more robust)
         delta = np.zeros(d)
         gamma = np.zeros(d)
+
         for k in range(d):
-            h_abs = max(spots[k] * h, 1e-6)
+            axis = self.axes[k]
+            bump = max(spots[k] * h, float(np.max(np.diff(axis))))
+            bump = min(bump, 0.5 * float(axis[-1] - axis[0]))
+            centre = spots.copy()
+            centre[k] = np.clip(spots[k], axis[0] + bump, axis[-1] - bump)
+            up, down = centre.copy(), centre.copy()
+            up[k] += bump
+            down[k] -= bump
 
-            s_up = spots.copy()
-            s_up[k] += h_abs
-            s_dn = spots.copy()
-            s_dn[k] -= h_abs
+            p_mid, p_up, p_dn = np.asarray(self.evaluate(np.array([centre, up, down])))
+            gamma[k] = (p_up - 2.0 * p_mid + p_dn) / bump**2
+            # The last term moves Delta from the centre back to the spot
+            delta[k] = (p_up - p_dn) / (2.0 * bump) + gamma[k] * (spots[k] - centre[k])
 
-            p_up = self.evaluate(s_up)
-            p_dn = self.evaluate(s_dn)
-
-            delta[k] = (p_up - p_dn) / (2 * h_abs)
-            gamma[k] = (p_up - 2 * price + p_dn) / (h_abs**2)
-
-        return {"price": price, "delta": delta, "gamma": gamma}
+        return {"price": self.evaluate(spots), "delta": delta, "gamma": gamma}
 
     # visualization
 

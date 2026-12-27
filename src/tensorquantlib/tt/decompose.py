@@ -246,107 +246,37 @@ def _tt_norm(cores: list[np.ndarray]) -> float:
 # ======================================================================
 
 
-def _maxvol_greedy(A: np.ndarray, r: int, rng: np.random.Generator) -> np.ndarray:
-    """Approximate maximum-volume row subset of A (n × k, n ≥ k).
+def _maxvol_rows(A: np.ndarray) -> np.ndarray:
+    """Pick r rows of the n × r matrix A whose determinant is close to the largest.
 
-    Returns r row indices forming an approximate maximum-volume
-    (r × k) submatrix of A.  Uses greedy pivoting based on QR.
-
-    Algorithm
-    ---------
-    1. Find first r pivots via QR with column pivoting on A^T.
-    2. Iteratively swap rows to increase the determinant of the
-       selected submatrix until convergence (maxvol criterion).
+    Starts from the pivots of a QR factorisation, then swaps in any row that would
+    make the determinant grow.
     """
-    n, k_cols = A.shape
-    r = min(r, n, k_cols)
-    if r == 0:
-        return np.array([], dtype=int)
+    r = A.shape[1]
+    _, _, pivots = qr(A.T, pivoting=True, mode="economic")
+    rows: np.ndarray = np.array(pivots[:r])
 
-    # Initial pivot rows from QR
-    _, _, piv = qr(A.T, pivoting=True, mode="economic")
-    idx: np.ndarray = piv[:r].copy()
-
-    # Iterative improvement: swap rows to increase abs(det)
-    # B = A @ inv(A[idx, :]), each row B[i] represents how much
-    # row i is "outside" the current selection
-    sub = A[idx, :]  # (r, k_cols)
-    try:
-        B = np.linalg.lstsq(sub.T, A.T, rcond=None)[0].T  # (n, r)
-    except np.linalg.LinAlgError:
-        return idx
-
-    max_iter = min(100, n)
-    tol = 1.0 + 1e-4
-    for _ in range(max_iter):
-        i_best, j_best = np.unravel_index(np.argmax(np.abs(B)), B.shape)
-        if abs(B[i_best, j_best]) <= tol:
+    for _ in range(100):
+        # Row i of B says how to build row i of A from the chosen rows
+        B = np.linalg.solve(A[rows].T, A.T).T
+        i, j = np.unravel_index(int(np.argmax(np.abs(B))), B.shape)
+        if abs(B[i, j]) <= 1.01:
             break
-        # Swap row i_best into position j_best
-        idx[j_best] = i_best
-        sub = A[idx, :]
-        try:
-            B = np.linalg.lstsq(sub.T, A.T, rcond=None)[0].T
-        except np.linalg.LinAlgError:
-            break
-
-    return idx
+        rows[j] = i
+    return rows
 
 
-def _eval_fiber(
-    fn: Callable[..., float],
-    left_idx: np.ndarray,  # shape (r_l, k), left multi-indices
-    k: int,  # current mode position (0-based)
-    n_k: int,  # size of mode k
-    right_idx: np.ndarray,  # shape (r_r, d-k-1), right multi-indices
-    d: int,
-) -> np.ndarray:
-    """Evaluate fn on all (left × {0..n_k-1} × right) index combinations.
+def _interpolate_rows(C: np.ndarray, tol: float, max_rank: int) -> tuple[np.ndarray, np.ndarray]:
+    """Write C as M @ C[rows], up to a relative error of about tol.
 
-    Returns
-    -------
-    np.ndarray of shape ``(r_l * n_k, r_r)``
-        C[il * n_k + ik, ir] = fn(*left_idx[il], ik, *right_idx[ir])
+    Returns the chosen rows and M, which is the identity on those rows.
     """
-    r_l = left_idx.shape[0]
-    r_r = right_idx.shape[0] if right_idx.ndim > 0 and right_idx.size > 0 else 1
-    C = np.zeros((r_l * n_k, r_r))
-    for il in range(r_l):
-        left_part = left_idx[il].tolist() if k > 0 else []
-        for ik in range(n_k):
-            row = il * n_k + ik
-            if k == d - 1:
-                # Last mode: no right indices
-                C[row, 0] = fn(*left_part, ik)
-            else:
-                for ir in range(r_r):
-                    right_part = right_idx[ir].tolist() if (d - k - 1) > 0 else []
-                    C[row, ir] = fn(*left_part, ik, *right_part)
-    return C
-
-
-def _eval_interface(
-    fn: Callable[..., float],
-    left_idx: np.ndarray,  # shape (r_l, k+1), left pivots at next boundary
-    right_idx: np.ndarray,  # shape (r_r, d-k-1), right pivots at current boundary
-    d: int,
-) -> np.ndarray:
-    """Evaluate fn on all (left × right) combinations.
-
-    Returns
-    -------
-    np.ndarray of shape ``(r_l, r_r)``
-        Z[il, ir] = fn(*left_idx[il], *right_idx[ir])
-    """
-    r_l = left_idx.shape[0]
-    r_r = right_idx.shape[0] if right_idx.ndim > 0 and right_idx.size > 0 else 1
-    n_right_dims = right_idx.shape[1] if right_idx.ndim > 1 else 0
-    Z = np.zeros((r_l, r_r))
-    for il in range(r_l):
-        for ir in range(r_r):
-            idx = list(left_idx[il]) + (list(right_idx[ir]) if n_right_dims > 0 else [])
-            Z[il, ir] = fn(*idx)
-    return Z
+    U, s, _ = np.linalg.svd(C, full_matrices=False)
+    left_out = np.sqrt(np.cumsum(s[::-1] ** 2)[::-1])  # left_out[r]: what rank r misses
+    rank = min(max(int(np.sum(left_out > tol * left_out[0])), 1), max_rank)
+    U = U[:, :rank]
+    rows = _maxvol_rows(U)
+    return rows, np.linalg.solve(U[rows].T, U.T).T
 
 
 def tt_cross(
@@ -357,28 +287,23 @@ def tt_cross(
     n_sweeps: int = 8,
     seed: int = 42,
 ) -> list[np.ndarray]:
-    """TT-Cross black-box approximation (Oseledets & Tyrtyshnikov, 2010).
+    """Build a tensor train from a function, without forming the full tensor.
 
-    Constructs a Tensor-Train decomposition of a *d*-dimensional function
-    **without forming the full tensor**.  Only queries ``fn`` at a
-    carefully selected set of index combinations, O(d · r² · n) evaluations
-    instead of O(n^d) for TT-SVD.
-
-    This makes 6+ asset problems feasible:
-
-    * 6 assets, 15 pts/axis, rank 10 → ~54,000 evaluations
-    * vs. 15^6 = 11,390,625 for full-grid TT-SVD
+    This is TT-cross (Oseledets & Tyrtyshnikov, 2010). It asks for O(d · r² · n)
+    entries per sweep instead of the O(n^d) that TT-SVD needs, which is what makes
+    6 or more dimensions possible.
 
     Algorithm
     ---------
-    1. **Initialise** right index sets J_k randomly.
-    2. **Left-to-right sweep**: for each core k, evaluate the cross
-       C_k = f(I_k × {0..n_k-1} × J_k) and select new left pivots I_{k+1}
-       via greedy maxvol on the QR factor of C_k.
-    3. **Build TT-cores** using the cross-interpolation formula:
-       Core_k = C_k @ pinv(Z_k) where Z_k = f(I_{k+1} ++ J_k) is the
-       (r_k × r_k) interface matrix.
-    4. **Alternating sweeps** refine accuracy.
+    1. Start from a few random index sets for the modes to the right of each core.
+    2. Sweep left to right. At each core, evaluate ``fn`` on every combination of
+       the left indices, the core's own index and the right indices, and keep the
+       rows that the others can be interpolated from (maxvol). The interpolation
+       matrix is the core.
+    3. Compare the result with ``fn`` at random points, and stop once the relative
+       error is below ``eps``.
+    4. Otherwise sweep back to improve the right index sets, add a few random ones
+       so that the ranks can grow, and go on with step 2.
 
     Parameters
     ----------
@@ -388,21 +313,20 @@ def tt_cross(
 
             fn(i_0, i_1, ..., i_{d-1}) -> float
 
-        Use ``functools.partial`` or a lambda to curry other parameters.
+        Every entry is asked for once and then remembered.
     shape : tuple of int
         Mode sizes ``(n_0, n_1, ..., n_{d-1})``.  These are *index* sizes.
         To convert continuous axes to indices, wrap ``fn`` accordingly.
     eps : float
-        Target relative accuracy.  Controls rank selection via the
-        tolerance passed to the SVD truncation after each cross.
+        Target relative error, measured at 200 random points. It is an estimate and
+        not a guarantee, and it isn't reached if ``max_rank`` or ``n_sweeps`` is
+        too small.
     max_rank : int
         Hard upper bound on TT-ranks.
     n_sweeps : int
-        Number of left-to-right + right-to-left alternating sweeps.
-        ``n_sweeps=1`` gives a single L→R pass (fast, lower accuracy).
-        ``n_sweeps=4`` is sufficient for smooth pricing surfaces.
+        Largest number of left-to-right sweeps.
     seed : int
-        Random seed for initialising right index sets.
+        Random seed for the first index sets and the test points.
 
     Returns
     -------
@@ -417,12 +341,12 @@ def tt_cross(
         import numpy as np
         from tensorquantlib.tt.decompose import tt_cross
 
-        # Suppose price_lookup(i0, i1, i2, i3, i4, i5) evaluates the
-        # basket option price at the i-th point on each asset's price axis.
+        # price_lookup(i0, i1, i2, i3, i4, i5) prices the basket at the i-th
+        # point on each asset's price axis.
         axes = [np.linspace(80, 120, 15)] * 6
         def price_lookup(*indices):
             spots = [axes[k][i] for k, i in enumerate(indices)]
-            return basket_mc(spots, ...)   # your existing pricer
+            return basket_price(spots, ...)   # your own pricer
 
         cores = tt_cross(price_lookup, shape=(15,)*6, max_rank=15, n_sweeps=6)
 
@@ -432,6 +356,9 @@ def tt_cross(
 
         from tensorquantlib.tt.surrogate import TTSurrogate
         surr = TTSurrogate(cores=cores, axes=axes, eps=eps)
+
+    The function has to be smooth. A simulated price carries noise that no low rank
+    can follow, so fix the seed inside ``fn`` or use many paths.
     """
     d = len(shape)
     if d < 2:
@@ -442,134 +369,66 @@ def tt_cross(
         raise ValueError(f"max_rank must be >= 1, got {max_rank}")
 
     rng = np.random.default_rng(seed)
+    known: dict[tuple[int, ...], float] = {}
 
-    # ------------------------------------------------------------------
-    # Step 1: Initialise right index sets J[k], shape (r_init, d-k-1)
-    # J[k] stores right multi-indices used when building core k.
-    # ------------------------------------------------------------------
-    r_init = min(2, max_rank)
+    def evaluate(rows: np.ndarray) -> np.ndarray:
+        """fn at each row of indices."""
+        values = np.empty(len(rows))
+        for m, key in enumerate(map(tuple, rows.tolist())):
+            if key not in known:
+                known[key] = float(fn(*key))
+            values[m] = known[key]
+        return values
 
-    # J[k], right pivots at interface k → k+1
-    # Each row of J[k] is a (d-k-1)-dimensional multi-index.
-    J: list[np.ndarray] = []
-    for k in range(d - 1):
-        n_right = d - k - 1
-        if n_right > 0:
-            rows = np.stack(
-                [rng.integers(0, shape[k + 1 + j], size=r_init) for j in range(n_right)],
-                axis=1,
-            )
-        else:
-            rows = np.zeros((r_init, 0), dtype=int)
-        J.append(rows)
+    def random_indices(count: int, first: int) -> np.ndarray:
+        """Random indices for the modes from ``first`` to the last one."""
+        columns = [rng.integers(0, n, size=count) for n in shape[first:]]
+        return np.stack(columns, axis=1) if columns else np.zeros((1, 0), dtype=int)
 
-    # ------------------------------------------------------------------
-    # Step 2: Left-to-right sweep to build left pivot sets left_pivots[k]
-    # left_pivots[k], left pivots at interface k-1 → k, shape (r_k, k)
-    # left_pivots[0] is a single "empty" index, the left boundary has rank 1.
-    # ------------------------------------------------------------------
-    left_pivots: list[np.ndarray] = [np.zeros((1, 0), dtype=int)]
+    def block(k: int) -> np.ndarray:
+        """fn on left[k] × every index of mode k × right[k]."""
+        r_l, n_k, r_r = len(left[k]), shape[k], len(right[k])
+        il, ik, ir = (g.ravel() for g in np.indices((r_l, n_k, r_r)))
+        rows = np.hstack([left[k][il], ik[:, None], right[k][ir]])
+        return evaluate(rows).reshape(r_l, n_k, r_r)
 
-    for sweep in range(n_sweeps):
-        # ---- Left-to-right ----
+    # left[k] holds indices for the modes before k, right[k] for the modes after it
+    extra = 3
+    left = [np.zeros((1, 0), dtype=int) for _ in range(d)]
+    right = [random_indices(extra, k + 1) for k in range(d)]
+
+    test_points = random_indices(200, 0)
+    test_values = evaluate(test_points)
+    scale = float(np.linalg.norm(test_values)) or 1.0
+
+    tol = max(0.1 * eps, 1e-14)
+    best: list[np.ndarray] = []
+    best_error = np.inf
+
+    for sweep in range(max(n_sweeps, 1)):
+        cores: list[np.ndarray] = []
         for k in range(d - 1):
-            r_l = left_pivots[k].shape[0]
-            r_r = J[k].shape[0]
-            n_k = shape[k]
+            C = block(k)
+            rows, core = _interpolate_rows(C.reshape(-1, C.shape[2]), tol, max_rank)
+            cores.append(core.reshape(C.shape[0], C.shape[1], -1))
+            il, ik = np.divmod(rows, shape[k])
+            left[k + 1] = np.hstack([left[k][il], ik[:, None]])
+        cores.append(block(d - 1))
 
-            # Evaluate cross C: shape (r_l * n_k, r_r)
-            C = _eval_fiber(fn, left_pivots[k], k, n_k, J[k], d)
+        found = cores[0][:, test_points[:, 0], :]
+        for k in range(1, d):
+            found = np.einsum("amr,rms->ams", found, cores[k][:, test_points[:, k], :])
+        error = float(np.linalg.norm(found[0, :, 0] - test_values)) / scale
+        if not best or error < best_error:
+            best, best_error = cores, error
+        if best_error <= eps or sweep == n_sweeps - 1:
+            break
 
-            # QR + maxvol to select r_new pivot rows
-            r_candidate = min(max_rank, r_l * n_k, max(r_r, 1))
-            Q_mat, _ = qr(C, mode="economic")
-            Q_r = Q_mat[:, :r_candidate]
-            pivot_rows = _maxvol_greedy(Q_r, r_candidate, rng)
+        for k in range(d - 1, 0, -1):
+            C = block(k)
+            columns, _ = _interpolate_rows(C.reshape(C.shape[0], -1).T, tol, max_rank)
+            ik, ir = np.divmod(columns, C.shape[2])
+            chosen = np.hstack([ik[:, None], right[k][ir]])
+            right[k - 1] = np.vstack([chosen, random_indices(extra, k)])
 
-            # Decode rows back to (il, ik) pairs
-            r_new = len(pivot_rows)
-            new_I = np.zeros((r_new, k + 1), dtype=int)
-            for j, row in enumerate(pivot_rows):
-                il_dec = int(row) // n_k
-                ik_dec = int(row) % n_k
-                if k > 0 and il_dec < left_pivots[k].shape[0]:
-                    new_I[j, :k] = left_pivots[k][il_dec, :]
-                new_I[j, k] = ik_dec
-
-            if sweep == 0:
-                left_pivots.append(new_I)
-            else:
-                left_pivots[k + 1] = new_I
-
-        # ---- Right-to-left (refine J) ----
-        for k in range(d - 2, -1, -1):
-            r_l = left_pivots[k].shape[0]
-            r_r = J[k].shape[0]
-            n_k = shape[k]
-
-            C = _eval_fiber(fn, left_pivots[k], k, n_k, J[k], d)
-
-            # Select new right pivots from column pivoting of C^T
-            r_candidate = min(max_rank, r_l * n_k, max(r_r, 1))
-            _, _, piv_col = qr(C.T, pivoting=True, mode="economic")
-            pivot_rows = piv_col[:r_candidate]
-
-            r_new = len(pivot_rows)
-            n_right = d - k - 1
-            new_J = np.zeros((r_new, n_right), dtype=int)
-            for j, row in enumerate(pivot_rows):
-                il_dec = int(row) // n_k
-                ik_dec = int(row) % n_k
-                # Right multi-index = (ik_dec, J[k][il_dec])
-                if n_right == 1:
-                    new_J[j, 0] = ik_dec
-                elif n_right > 1 and il_dec < left_pivots[k + 1].shape[0]:
-                    # current right pivot is the k+1 index combined with J[k+1]
-                    new_J[j, 0] = ik_dec
-                    if k + 1 < len(J) and il_dec < J[k + 1].shape[0]:
-                        new_J[j, 1:] = J[k + 1][il_dec % J[k + 1].shape[0], :]
-
-            J[k] = new_J
-
-    # ------------------------------------------------------------------
-    # Step 3: Build final TT-cores using the cross-interpolation formula.
-    # Core_k = C_k @ pinv(Z_k)  reshaped to (r_{k-1}, n_k, r_k)
-    # ------------------------------------------------------------------
-    cores: list[np.ndarray] = []
-
-    for k in range(d):
-        n_k = shape[k]
-        r_l = left_pivots[k].shape[0]
-
-        if k < d - 1:
-            r_r = J[k].shape[0]
-            # Fiber: (r_l * n_k, r_r)
-            C = _eval_fiber(fn, left_pivots[k], k, n_k, J[k], d)
-
-            # Interface matrix Z: (|left_pivots[k+1]|, r_r)
-            Z = _eval_interface(fn, left_pivots[k + 1], J[k], d)
-
-            # Core = C @ pinv(Z): shape (r_l * n_k, r_next)
-            # pinv handles rank-deficient Z gracefully
-            Z_pinv = np.linalg.pinv(Z)  # (r_r, r_next)
-            core_mat = C @ Z_pinv  # (r_l * n_k, r_next)
-
-            # Truncate numerical noise via SVD
-            U, s, Vt = np.linalg.svd(core_mat, full_matrices=False)
-            # Keep singular values above eps * max
-            thresh = eps * s[0] if s[0] > 0 else eps
-            r_trunc = max(1, int(np.sum(s > thresh)))
-            r_trunc = min(r_trunc, max_rank)
-            core_mat = (U[:, :r_trunc] * s[:r_trunc]) @ Vt[:r_trunc, :]
-
-            # Adjust r_next to r_trunc
-            r_out = core_mat.shape[1]
-            cores.append(core_mat.reshape(r_l, n_k, r_out))
-
-        else:
-            # Last core: fiber only, no interface
-            right_dummy = np.zeros((1, 0), dtype=int)
-            C = _eval_fiber(fn, left_pivots[k], k, n_k, right_dummy, d)  # (r_l * n_k, 1)
-            cores.append(C.reshape(r_l, n_k, 1))
-
-    return cores
+    return best

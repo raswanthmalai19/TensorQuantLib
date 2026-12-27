@@ -3,8 +3,9 @@
 import numpy as np
 import pytest
 
+from tensorquantlib.finance.basket import build_pricing_grid_analytic
 from tensorquantlib.tt.decompose import tt_cross
-from tensorquantlib.tt.ops import tt_eval, tt_ranks, tt_to_full
+from tensorquantlib.tt.ops import tt_eval, tt_eval_batch, tt_ranks, tt_to_full
 from tensorquantlib.tt.surrogate import TTSurrogate
 
 # Reference functions (analytical, smooth: should compress well)
@@ -104,7 +105,7 @@ class TestTTCrossAccuracy:
         A_ref = np.array([[[fn(i, j, k) for k in range(n)] for j in range(n)] for i in range(n)])
         A_tt = tt_to_full(cores)
         rel_err = np.linalg.norm(A_tt - A_ref) / (np.linalg.norm(A_ref) + 1e-15)
-        assert rel_err < 0.01, f"Product function relative error too large: {rel_err:.4e}"
+        assert rel_err < 1e-6, f"Product function relative error too large: {rel_err:.4e}"
 
     def test_sum_function_low_error(self):
         """Sum function has TT rank 2: should be captured exactly up to floating point."""
@@ -118,15 +119,12 @@ class TestTTCrossAccuracy:
         A_ref = np.array([[[fn(i, j, k) for k in range(n)] for j in range(n)] for i in range(n)])
         A_tt = tt_to_full(cores)
         rel_err = np.linalg.norm(A_tt - A_ref) / (np.linalg.norm(A_ref) + 1e-15)
-        assert rel_err < 0.05, f"Sum function relative error too large: {rel_err:.4e}"
+        assert rel_err < 1e-6, f"Sum function relative error too large: {rel_err:.4e}"
 
     def test_trig_function_reasonable_accuracy(self):
-        """Trigonometric function should be approximated within eps=0.05.
-
-        Note: axes must avoid 0 since sin(0)=0 causes degenerate pivots.
-        """
+        """Trigonometric function should be approximated within eps=0.05."""
         n = 8
-        axes = [np.linspace(0.3, np.pi / 2, n)] * 3  # avoid sin(0)=0
+        axes = [np.linspace(0.0, np.pi / 2, n)] * 3
         fn = _make_trig_fn(axes)
         shape = (n, n, n)
 
@@ -135,7 +133,7 @@ class TestTTCrossAccuracy:
         A_ref = np.array([[[fn(i, j, k) for k in range(n)] for j in range(n)] for i in range(n)])
         A_tt = tt_to_full(cores)
         rel_err = np.linalg.norm(A_tt - A_ref) / (np.linalg.norm(A_ref) + 1e-15)
-        assert rel_err < 0.5, f"Trig function relative error too large: {rel_err:.4e}"
+        assert rel_err < 0.05, f"Trig function relative error too large: {rel_err:.4e}"
 
     def test_pointwise_evaluation(self):
         """tt_eval on TT-Cross cores should match fn at a few selected points."""
@@ -152,7 +150,26 @@ class TestTTCrossAccuracy:
             idx = tuple(int(x) for x in rng.integers(0, n, size=3))
             expected = fn(*idx)
             got = tt_eval(cores, list(idx))
-            assert abs(got - expected) < 0.5, f"Point {idx}: expected {expected:.4f}, got {got:.4f}"
+            assert abs(got - expected) < 1e-3, (
+                f"Point {idx}: expected {expected:.4f}, got {got:.4f}"
+            )
+
+    @pytest.mark.parametrize("eps", [1e-2, 1e-4, 1e-8])
+    @pytest.mark.parametrize("shape", [(9, 3, 5), (5, 6, 7, 8), (12, 4, 10, 3)])
+    def test_reaches_eps_when_the_modes_differ(self, shape, eps):
+        axes = [np.linspace(0.0, 1.0, n) for n in shape]
+
+        def fn(*indices):
+            return 1.0 / (1.0 + sum(axes[k][i] for k, i in enumerate(indices)))
+
+        reference = 1.0 / (1.0 + sum(np.meshgrid(*axes, indexing="ij")))
+        cores = tt_cross(fn, shape=shape, eps=eps)
+        rel_err = np.linalg.norm(tt_to_full(cores) - reference) / np.linalg.norm(reference)
+        assert rel_err < 3 * eps
+
+    def test_zero_function(self):
+        cores = tt_cross(lambda *i: 0.0, shape=(4, 5, 6))
+        assert np.all(tt_to_full(cores) == 0.0)
 
 
 # High-dimensional test (the main motivation for TT-Cross)
@@ -184,6 +201,28 @@ class TestTTCross6D:
         cores = tt_cross(fn, shape=shape, eps=1e-3, max_rank=max_rank, n_sweeps=3)
         ranks = tt_ranks(cores)
         assert max(ranks) <= max_rank, f"Max rank {max(ranks)} exceeds max_rank {max_rank}"
+
+    def test_basket_price_on_eight_assets(self):
+        """2.6 billion entries, from a few thousand prices."""
+        axis = np.linspace(80.0, 120.0, 15)
+        asked = 0
+
+        def price(*indices):
+            nonlocal asked
+            asked += 1
+            spot = [(axis[i], axis[i]) for i in indices]
+            grid, _ = build_pricing_grid_analytic(
+                spot, 100, 1.0, 0.05, np.linspace(0.2, 0.3, 8), np.full(8, 1 / 8), n_points=1
+            )
+            return float(grid.item())
+
+        cores = tt_cross(price, shape=(15,) * 8, eps=1e-3, max_rank=15)
+        assert asked < 20_000
+
+        points = np.random.default_rng(1).integers(0, 15, size=(300, 8))
+        expected = np.array([price(*p) for p in points])
+        gap = tt_eval_batch(cores, points) - expected
+        assert np.linalg.norm(gap) < 3e-3 * np.linalg.norm(expected)
 
     def test_6d_eval_is_finite(self):
         """tt_eval on 6D TT-Cross result should produce finite values everywhere tested."""
@@ -221,7 +260,7 @@ class TestTTSurrogateFromFunction:
         assert np.isfinite(price)
 
     def test_from_function_reasonable_accuracy(self):
-        """Surrogate should approximate the function to within 10% at grid points."""
+        """Surrogate should match the function at grid points."""
         n = 8
         axes = [np.linspace(1.0, 2.0, n)] * 3
         fn = _make_product_fn(axes)
@@ -232,9 +271,8 @@ class TestTTSurrogateFromFunction:
         price_surr = surr.evaluate(mid)
         # Reference: product of mid-values
         price_ref = float(np.prod([axes[k][n // 2] for k in range(3)]))
-        # Allow 15% relative error (surrogate is approximate)
         rel_err = abs(price_surr - price_ref) / (abs(price_ref) + 1e-15)
-        assert rel_err < 0.15, f"Surrogate error {rel_err:.2%} too large"
+        assert rel_err < 1e-3, f"Surrogate error {rel_err:.2%} too large"
 
     def test_from_function_requires_callable(self):
         axes = [np.linspace(0.0, 1.0, 5)] * 3
