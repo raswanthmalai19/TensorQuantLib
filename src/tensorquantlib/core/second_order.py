@@ -386,22 +386,17 @@ def second_order_greeks(
     eps_S: float = 1e-3,
     eps_sigma: float = 1e-3,
 ) -> dict[str, float]:
-    """Compute Gamma, Vanna, and Volga in a single shared 4-point stencil.
+    """Compute Gamma, Vanna, and Volga from one 3 by 3 grid of prices.
 
-    Instead of calling gamma_autograd + vanna_autograd + volga_autograd
-    separately (which would cost 2+4+2 = 8 extra price evaluations), this
-    function evaluates the pricing function at the **4 shared corners**
+    Prices the option at every combination of ``S - h_S, S, S + h_S`` and
+    ``sigma - h_v, sigma, sigma + h_v``, then takes central differences:
 
-        (S±h_S, sigma±h_v)
-
-    and derives all three second-order Greeks simultaneously:
-
-        Gamma  = d²V/dS²       ≈ (V(S+h,σ) + V(S-h,σ) - 2·V₀) / h²
-        Volga  = d²V/dσ²       ≈ (V(S,σ+h) + V(S,σ-h) - 2·V₀) / h²
+        Gamma  = d²V/dS²       ≈ (V(S+h,σ) - 2·V₀ + V(S-h,σ)) / h_S²
+        Volga  = d²V/dσ²       ≈ (V(S,σ+h) - 2·V₀ + V(S,σ-h)) / h_v²
         Vanna  = d²V/(dS dσ)   ≈ (V(S+h,σ+h)-V(S+h,σ-h)-V(S-h,σ+h)+V(S-h,σ-h))/(4·h_S·h_v)
 
-    Total cost: **4 forward-only pricing calls** (no backward passes),
-    compared to 8 for separate calls.
+    This takes 9 pricing calls and no backward pass, so it also works with a
+    pricing function that has no gradients.
 
     Parameters
     ----------
@@ -428,24 +423,18 @@ def second_order_greeks(
         out = price_fn(t_s, K, T, r, t_sig, q, option_type)
         return float(out.data.item()) if out.data.size == 1 else float(out.data.sum())
 
-    # 5 evaluations: centre + 4 corners
     v0 = _price(S, sigma)
+
+    # Gamma moves only the spot and Volga only the volatility. Averaging the four
+    # corners instead would leave some of the Gamma in the Volga.
+    gamma = (_price(S + h_S, sigma) - 2.0 * v0 + _price(S - h_S, sigma)) / (h_S**2)
+    volga = (_price(S, sigma + h_v) - 2.0 * v0 + _price(S, sigma - h_v)) / (h_v**2)
+
+    # Vanna: mixed partial from the four corners
     v_pp = _price(S + h_S, sigma + h_v)
     v_pm = _price(S + h_S, sigma - h_v)
     v_mp = _price(S - h_S, sigma + h_v)
     v_mm = _price(S - h_S, sigma - h_v)
-
-    # Gamma: central diff on S (average over sigma ± h to reduce noise)
-    v_p0 = (v_pp + v_pm) / 2.0  # V(S+h, sigma)
-    v_m0 = (v_mp + v_mm) / 2.0  # V(S-h, sigma)
-    gamma = (v_p0 - 2.0 * v0 + v_m0) / (h_S**2)
-
-    # Volga: central diff on sigma (average over S ± h to reduce noise)
-    v_0p = (v_pp + v_mp) / 2.0  # V(S, sigma+h)
-    v_0m = (v_pm + v_mm) / 2.0  # V(S, sigma-h)
-    volga = (v_0p - 2.0 * v0 + v_0m) / (h_v**2)
-
-    # Vanna: mixed partial via 4-point stencil
     vanna = (v_pp - v_pm - v_mp + v_mm) / (4.0 * h_S * h_v)
 
     return {"gamma": gamma, "vanna": vanna, "volga": volga}

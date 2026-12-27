@@ -226,7 +226,7 @@ def build_pricing_grid_analytic(
     weights: np.ndarray,
     n_points: int = 30,
 ) -> tuple[np.ndarray, list[np.ndarray]]:
-    """Build a pricing grid using log-normal moment-matching (Gentle 1993).
+    """Build a pricing grid using log-normal moment matching (Levy 1992).
 
     Approximates the basket option price by matching the first two moments
     of the basket value to a single log-normal distribution, then applying
@@ -267,7 +267,7 @@ def build_pricing_grid_analytic(
     # First moment of basket: E[B] = sum_i w_i * F_i
     E_B = sum(weights[i] * forwards[i] for i in range(d))
 
-    # Second moment via independence assumption (worst case: zero correlation)
+    # Second moment, taking the assets as uncorrelated
     # E[B^2] = sum_i sum_j w_i * w_j * F_i * F_j * exp(sigma_i^2 * T if i==j else 0)
     # For the diagonal (i==j): E[S_i^2] = F_i^2 * exp(sigma_i^2 * T)
     E_B2 = np.zeros_like(E_B)
@@ -284,18 +284,19 @@ def build_pricing_grid_analytic(
     # If X ~ LN(mu_X, sigma_X^2) then E[X] = exp(mu_X + 0.5*sigma_X^2)
     # and E[X^2] = exp(2*mu_X + 2*sigma_X^2)
     # => sigma_X^2 = log(E[B^2]) - 2*log(E[B])
+    # sigma_X^2 is the variance over the whole life of the option, not per year.
     # => mu_X = log(E[B]) - 0.5 * sigma_X^2
     sigma_X2 = np.log(np.maximum(E_B2, 1e-15)) - 2.0 * np.log(np.maximum(E_B, 1e-15))
     sigma_X = np.sqrt(np.maximum(sigma_X2, 1e-12))
     F_X = E_B  # forward price of the equivalent asset equals E[B]
 
     # Black-76 call price: C = exp(-rT) * (F * N(d1) - K * N(d2))
-    # d1 = (log(F/K) + 0.5*sigma_X^2*T) / (sigma_X * sqrt(T))
-    # d2 = d1 - sigma_X * sqrt(T)
-    sqrtT = np.sqrt(T)
+    # d1 = (log(F/K) + 0.5*sigma_X^2) / sigma_X
+    # d2 = d1 - sigma_X
+    # T is already inside sigma_X, so it doesn't appear here again.
     log_FK = np.log(np.maximum(F_X, 1e-15) / K)
-    d1 = (log_FK + 0.5 * sigma_X2 * T) / np.maximum(sigma_X * sqrtT, 1e-12)
-    d2 = d1 - sigma_X * sqrtT
+    d1 = (log_FK + 0.5 * sigma_X2) / np.maximum(sigma_X, 1e-12)
+    d2 = d1 - sigma_X
 
     N_d1 = _norm.cdf(d1)
     N_d2 = _norm.cdf(d2)

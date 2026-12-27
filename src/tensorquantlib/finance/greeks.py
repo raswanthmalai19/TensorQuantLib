@@ -6,9 +6,9 @@ the Tensor autograd engine and extracting gradients.
 
     - Delta  (dV/dS)       via first-order autograd
     - Vega   (dV/dσ)       via first-order autograd
-    - Gamma  (d²V/dS²)     via second-order autograd (gamma_autograd)
-    - Vanna  (d²V/dS dσ)   via second-order autograd (vanna_autograd)
-    - Volga  (d²V/dσ²)     via second-order autograd (volga_autograd)
+    - Gamma  (d²V/dS²)     via central differences (second_order_greeks)
+    - Vanna  (d²V/dS dσ)   via central differences (second_order_greeks)
+    - Volga  (d²V/dσ²)     via central differences (second_order_greeks)
 """
 
 from __future__ import annotations
@@ -37,9 +37,9 @@ def compute_greeks(
     """Compute Delta, Vega, Gamma (and optionally Vanna, Volga) using autograd.
 
     First-order Greeks (Delta, Vega) come from a single backward pass.
-    Second-order Greeks (Gamma, Vanna, Volga) use the hybrid semi-analytic
-    method from ``tensorquantlib.core.second_order``: analytical gradients
-    differentiated once more by central differences (~1e-10 accuracy).
+    Second-order Greeks (Gamma, Vanna, Volga) are central differences of the price,
+    from ``tensorquantlib.core.second_order.second_order_greeks``. For Black-Scholes
+    they agree with the closed forms to about 3 digits or better.
 
     Args:
         price_fn: Pricing function accepting
