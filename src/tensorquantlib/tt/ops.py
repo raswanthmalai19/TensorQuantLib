@@ -360,7 +360,7 @@ def tt_dot(
 
 
 def tt_frobenius_norm(cores: list[np.ndarray]) -> float:
-    """Frobenius norm of a TT tensor: ||A||_F = sqrt(<A, A>).
+    """Frobenius norm of a TT tensor: ``||A||_F = sqrt(<A, A>)``.
 
     Computed without reconstruction.
 

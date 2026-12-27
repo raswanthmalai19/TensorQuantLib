@@ -94,7 +94,7 @@ It stores a big price table in very little memory, as long as the prices are smo
 
 Those tables come from a formula, which is the easy case. When every price in the table is simulated, the noise doesn't compress, and at a tight tolerance the result is larger than the original. It also isn't a way to go faster: if the full table fits in memory, reading it with NumPy is 10 to 20 times quicker.
 
-Beyond that the full table soon gets too big to build. `TTSurrogate.from_function` only asks for the prices it needs. For 10 assets it used 1,309 prices out of 577 billion and was off by 0.1% on average, again with a smooth formula.
+Above 5 assets the full table soon gets too big to build. `TTSurrogate.from_function` only asks for the prices it needs. For 10 assets it used 1,309 prices out of 577 billion and was off by 0.1% on average, again with a smooth formula.
 
 The easy case, the hard case and the timings are all in [benchmarks/RESULTS.md](benchmarks/RESULTS.md).
 

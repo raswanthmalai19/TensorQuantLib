@@ -121,7 +121,7 @@ class BacktestResult:
     """Total slippage cost paid during the backtest."""
 
     total_turnover: float = 0.0
-    """Total gross notional traded (sum of |qty| * price)."""
+    """Total gross notional traded (sum of ``|qty| * price``)."""
 
     n_trades: int = 0
     """Number of trades executed."""

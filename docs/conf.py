@@ -53,4 +53,4 @@ html_theme_options = {
     "github_banner": True,
     "fixed_sidebar": True,
 }
-html_static_path = ["_static"]
+html_static_path = []

@@ -803,7 +803,7 @@ def tensor_tanh(a: Tensor) -> Tensor:
 
 
 def tensor_abs(a: Tensor) -> Tensor:
-    """Element-wise absolute value: z = |a|.
+    """Element-wise absolute value: z = ``|a|``.
 
     Uses sign(a) as the subgradient, with subgradient 0 at a=0.
 
@@ -811,7 +811,7 @@ def tensor_abs(a: Tensor) -> Tensor:
         a: Input tensor.
 
     Returns:
-        New tensor with |a|. Gradient: dz/da = sign(a).
+        New tensor with ``|a|``. Gradient: dz/da = sign(a).
 
     Example:
         >>> x = Tensor(np.array([-3.0, 0.0, 5.0]), requires_grad=True)
