@@ -6,19 +6,23 @@
 
 An options pricing library in Python. The automatic differentiation engine and the tensor train compression are written from scratch, and the only dependencies are NumPy and SciPy.
 
-It is a student project and still alpha. Read [LIMITATIONS.md](LIMITATIONS.md) before you rely on a number from it.
+It is a student project and still alpha. Read [LIMITATIONS.md](https://github.com/raswanthmalai19/TensorQuantLib/blob/main/LIMITATIONS.md) before you rely on a number from it.
 
-[Docs](https://raswanthmalai19.github.io/TensorQuantLib/) · [Quickstart](https://raswanthmalai19.github.io/TensorQuantLib/quickstart.html) · [API](https://raswanthmalai19.github.io/TensorQuantLib/api.html) · [Theory](https://raswanthmalai19.github.io/TensorQuantLib/theory.html) · [Changelog](CHANGELOG.md)
+[Docs](https://raswanthmalai19.github.io/TensorQuantLib/) · [Quickstart](https://raswanthmalai19.github.io/TensorQuantLib/quickstart.html) · [API](https://raswanthmalai19.github.io/TensorQuantLib/api.html) · [Theory](https://raswanthmalai19.github.io/TensorQuantLib/theory.html) · [Changelog](https://github.com/raswanthmalai19/TensorQuantLib/blob/main/CHANGELOG.md)
 
 ## Install
 
 ```bash
-pip install git+https://github.com/raswanthmalai19/TensorQuantLib.git
+pip install tensorquantlib
 ```
 
-PyPI still has 0.3.0 from March 2026 (`pip install tensorquantlib`). Several formulas have been corrected here since then, Heston among them, so use the GitHub version until the next release. The [changelog](CHANGELOG.md) lists what changed.
+It runs on Linux, macOS and Windows, with Python 3.10 or newer. Plots also need `matplotlib` and Yahoo Finance data needs `yfinance`:
 
-Plots also need `matplotlib` and Yahoo Finance data needs `yfinance`. It runs on Python 3.10 and newer.
+```bash
+pip install "tensorquantlib[viz,data]"
+```
+
+If you have 0.3.0, please upgrade with `pip install --upgrade tensorquantlib`. Several of its formulas were wrong, Heston among them, and 0.3.1 corrects them. The [changelog](https://github.com/raswanthmalai19/TensorQuantLib/blob/main/CHANGELOG.md) lists each one.
 
 ## A first price
 
@@ -79,7 +83,7 @@ price = surrogate.evaluate([100.0, 105.0, 95.0])
 greeks = surrogate.greeks([100.0, 105.0, 95.0])
 ```
 
-There are more in the [quickstart](docs/quickstart.rst), in `examples/` and in the [tutorial notebook](notebooks/tutorial.ipynb). `python -m tensorquantlib --help` lists the prices you can get from the terminal.
+There are more in the [quickstart](https://raswanthmalai19.github.io/TensorQuantLib/quickstart.html), in [examples/](https://github.com/raswanthmalai19/TensorQuantLib/tree/main/examples) and in the [tutorial notebook](https://github.com/raswanthmalai19/TensorQuantLib/blob/main/notebooks/tutorial.ipynb). `python -m tensorquantlib --help` lists the prices you can get from the terminal.
 
 ## What the tensor train gives you
 
@@ -96,7 +100,7 @@ Those tables come from a formula, which is the easy case. When every price in th
 
 Above 5 assets the full table soon gets too big to build. `TTSurrogate.from_function` only asks for the prices it needs. For 10 assets it used 1,309 prices out of 577 billion and was off by 0.1% on average, again with a smooth formula.
 
-The easy case, the hard case and the timings are all in [benchmarks/RESULTS.md](benchmarks/RESULTS.md).
+The easy case, the hard case and the timings are all in [benchmarks/RESULTS.md](https://github.com/raswanthmalai19/TensorQuantLib/blob/main/benchmarks/RESULTS.md).
 
 ## What's inside
 
@@ -120,7 +124,7 @@ pip install -e ".[dev]"
 python -m pytest tests/
 ```
 
-The tests run on Python 3.10, 3.11 and 3.12, on Linux and macOS. They check the pricers against published values, closed forms and separate simulations, and they run every example on this page. The [open issues](https://github.com/raswanthmalai19/TensorQuantLib/issues) are a good place to start.
+The tests run on Python 3.10 to 3.14, on Linux, macOS and Windows. They check the pricers against published values, closed forms and separate simulations, and they run every example on this page. The [open issues](https://github.com/raswanthmalai19/TensorQuantLib/issues) are a good place to start.
 
 ## Papers behind the models
 
@@ -141,4 +145,4 @@ The tests run on Python 3.10, 3.11 and 3.12, on Linux and macOS. They check the 
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+MIT, see [LICENSE](https://github.com/raswanthmalai19/TensorQuantLib/blob/main/LICENSE).

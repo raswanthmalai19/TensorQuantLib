@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.abspath("../src"))
 project = "TensorQuantLib"
 copyright = "2026, Raswanthkrishna M"
 author = "Raswanthkrishna M"
-release = "0.3.0"
+release = "0.3.1"
 
 # -- General configuration ---------------------------------------------------
 

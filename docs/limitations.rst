@@ -80,8 +80,8 @@ Speed and checking
 
 - One CPU thread and no GPU support.
 - There are no published timings for the individual pricers yet.
-- Version 0.3.0 on PyPI has mistakes that are corrected in the repository. They
-  are listed under "Fixed" in the :doc:`changelog`.
+- Version 0.3.0 has mistakes that are corrected in 0.3.1. They are listed under
+  "Fixed" in the :doc:`changelog`.
 - The tests compare prices with published values, known formulas and separate
   simulations. They don't yet compare against QuantLib.
 - It is alpha software and hasn't been used to trade.

@@ -43,6 +43,6 @@ What this library doesn't do, and where I wouldn't trust its numbers.
 
 ## Checking
 
-- Version 0.3.0 on PyPI has mistakes that are corrected here. They are listed under "Fixed" in the [changelog](CHANGELOG.md).
+- Version 0.3.0 has mistakes that are corrected in 0.3.1. They are listed under "Fixed" in the [changelog](CHANGELOG.md).
 - The tests compare prices with published values, known formulas and separate simulations. They don't yet compare against QuantLib ([issue 2](https://github.com/raswanthmalai19/TensorQuantLib/issues/2)).
 - It is alpha software and hasn't been used to trade.

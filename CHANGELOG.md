@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.3.1 (28 December 2026)
 
-Every pricer was checked against published values, closed forms or a separate simulation. The mistakes below are also in 0.3.0, the version on PyPI. The checks are now part of the tests, mostly in `tests/test_reference_values.py`.
+Every pricer was checked against published values, closed forms or a separate simulation. The mistakes below are all in 0.3.0, so please upgrade. The checks are now part of the tests, mostly in `tests/test_reference_values.py`.
 
 ### Fixed
 
@@ -26,6 +26,7 @@ Every pricer was checked against published values, closed forms or a separate si
 
 - `asian_geometric_price` takes `n_steps`, for an average over fixed dates.
 - The examples in the README, the docs, the tutorial and `examples/` run as tests.
+- Tests on Windows and on Python 3.13 and 3.14.
 
 ### Changed
 

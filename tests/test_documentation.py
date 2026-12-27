@@ -9,6 +9,8 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import pytest
 
+import tensorquantlib
+
 plt.switch_backend("Agg")
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -53,3 +55,15 @@ def test_code_blocks_run(name, blocks):
 @pytest.mark.parametrize("script", sorted((ROOT / "examples").glob("*.py")), ids=lambda p: p.name)
 def test_example_scripts_run(script):
     runpy.run_path(str(script), run_name="__main__")
+
+
+def test_version_is_the_same_everywhere():
+    numbers = {tensorquantlib.__version__}
+    for name, pattern in [
+        ("pyproject.toml", r'^version = "(.+)"$'),
+        ("docs/conf.py", r'^release = "(.+)"$'),
+        ("CHANGELOG.md", r"^## (\d\S+)"),
+    ]:
+        if (ROOT / name).exists():
+            numbers.add(re.search(pattern, (ROOT / name).read_text("utf-8"), re.M).group(1))
+    assert len(numbers) == 1, numbers

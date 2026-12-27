@@ -1,6 +1,6 @@
 """TensorQuantLib: Tensor-Train surrogate pricing engine with autodiff."""
 
-__version__ = "0.3.0"
+__version__ = "0.3.1"
 __author__ = "TensorQuantLib Contributors"
 
 # ruff: noqa: I001, RUF022  # keep imports and __all__ grouped by domain for readability

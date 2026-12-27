@@ -6,10 +6,11 @@ Installation
 
 .. code-block:: bash
 
-   pip install git+https://github.com/raswanthmalai19/TensorQuantLib.git
+   pip install tensorquantlib
 
-PyPI still has 0.3.0 from March 2026. Several formulas have been corrected since
-then, so use the GitHub version until the next release.
+It runs on Linux, macOS and Windows, with Python 3.10 or newer. If you have
+0.3.0, upgrade with ``pip install --upgrade tensorquantlib``, because several of
+its formulas were wrong. The :doc:`changelog` lists them.
 
 For development:
 
