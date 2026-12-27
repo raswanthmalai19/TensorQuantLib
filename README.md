@@ -13,10 +13,12 @@ It is a student project and still alpha. Read [LIMITATIONS.md](LIMITATIONS.md) b
 ## Install
 
 ```bash
-pip install tensorquantlib
+pip install git+https://github.com/raswanthmalai19/TensorQuantLib.git
 ```
 
-Plots need `tensorquantlib[viz]` and Yahoo Finance data needs `tensorquantlib[data]`. It runs on Python 3.10 and newer.
+PyPI still has 0.3.0 from March 2026 (`pip install tensorquantlib`). Several formulas have been corrected here since then, Heston among them, so use the GitHub version until the next release. The [changelog](CHANGELOG.md) lists what changed.
+
+Plots also need `matplotlib` and Yahoo Finance data needs `yfinance`. It runs on Python 3.10 and newer.
 
 ## A first price
 
@@ -45,6 +47,9 @@ mc_price, mc_error = heston_price_mc(
     S=100, K=100, T=1.0, r=0.05, params=params,
     n_paths=100_000, scheme="qe", return_stderr=True,
 )
+
+print(f"Formula:    {price:.4f}")                      # 10.3942
+print(f"Simulation: {mc_price:.2f} ± {mc_error:.2f}")  # about 10.39 ± 0.04
 ```
 
 An American put by Longstaff-Schwartz:
@@ -87,7 +92,11 @@ It stores a big price table in very little memory, as long as the prices are smo
 | 4 | 0.39 MB | 2.8 KB | 141x |
 | 5 | 5.79 MB | 3.9 KB | 1534x |
 
-Those tables come from a formula, which is the easy case. When every price in the table is simulated, the noise doesn't compress, and at a tight tolerance the result is larger than the original. It also isn't a way to go faster: if the full table fits in memory, reading it with NumPy is 10 to 20 times quicker. The easy case, the hard case and the timings are all in [benchmarks/RESULTS.md](benchmarks/RESULTS.md).
+Those tables come from a formula, which is the easy case. When every price in the table is simulated, the noise doesn't compress, and at a tight tolerance the result is larger than the original. It also isn't a way to go faster: if the full table fits in memory, reading it with NumPy is 10 to 20 times quicker.
+
+Beyond that the full table soon gets too big to build. `TTSurrogate.from_function` only asks for the prices it needs. For 10 assets it used 1,309 prices out of 577 billion and was off by 0.1% on average, again with a smooth formula.
+
+The easy case, the hard case and the timings are all in [benchmarks/RESULTS.md](benchmarks/RESULTS.md).
 
 ## What's inside
 
@@ -111,13 +120,14 @@ pip install -e ".[dev]"
 python -m pytest tests/
 ```
 
-The tests run on Python 3.10, 3.11 and 3.12, on Linux and macOS. The [open issues](https://github.com/raswanthmalai19/TensorQuantLib/issues) are a good place to start.
+The tests run on Python 3.10, 3.11 and 3.12, on Linux and macOS. They check the pricers against published values, closed forms and separate simulations, and they run every example on this page. The [open issues](https://github.com/raswanthmalai19/TensorQuantLib/issues) are a good place to start.
 
 ## Papers behind the models
 
 - Black, F. & Scholes, M. (1973). *The Pricing of Options and Corporate Liabilities*. J. Pol. Econ.
 - Merton, R.C. (1974). *On the Pricing of Corporate Debt*. J. Finance.
 - Black, F. (1976). *The Pricing of Commodity Contracts*. J. Fin. Econ.
+- Goldman, M.B., Sosin, H.B. & Gatto, M.A. (1979). *Path Dependent Options: "Buy at the Low, Sell at the High"*. J. Finance.
 - Vasicek, O.A. (1977). *An Equilibrium Characterization of the Term Structure*. J. Fin. Econ.
 - Garman, M.B. & Kohlhagen, S.W. (1983). *Foreign Currency Option Values*. J. Int. Money & Finance.
 - Cox, J.C., Ingersoll, J.E. & Ross, S.A. (1985). *A Theory of the Term Structure of Interest Rates*. Econometrica.

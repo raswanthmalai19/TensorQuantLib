@@ -4,19 +4,13 @@ Benchmark 2: TT-Surrogate Scalability
 Tests the Tensor-Train surrogate pricer scaling from 2 to 5 assets.
 
 For every asset count d ∈ {2, 3, 4, 5} it:
-  1. Builds a pricing grid via analytic moment-matching (log-normal Gentle 1993).
-  2. Compresses it with TT-SVD (calls LAPACK dgesdd internally → Apple Accelerate).
-  3. Evaluates 300 random test points and compares against the analytic reference.
+  1. Builds a pricing grid with the moment-matching formula.
+  2. Compresses it with TT-SVD.
+  3. Evaluates 300 random test points and compares against the formula.
   4. Reports: grid size, TT size, compression ratio, ranks, build/compress/eval times.
 
-For d=5 an additional TT-Cross build is run, this never forms the full 3.2 M-entry
-grid and shows how the library handles high-dimensional problems.
-
-Why this stresses the M1:
-  - TT-SVD calls np.linalg.svd in a loop → Accelerate LAPACK (dgesdd).
-  - Building the analytic grid calls np.meshgrid + vectorised BS formulas on ~25 M
-    float64 values for d=5 → all dispatched through Accelerate BLAS/Veclib.
-  - evaluate() uses np.searchsorted + vectorised indexing on large arrays.
+For d=5 an additional TT-Cross build is run, which never forms the full grid of
+3.2 million entries.
 
 Run from the repo root:
     python benchmarks/bench_tt_surrogate_scaling.py
@@ -32,7 +26,7 @@ import numpy as np
 sys.path.insert(0, "src")
 
 from tensorquantlib.tt.surrogate import TTSurrogate
-from tensorquantlib.tt.ops import tt_ranks, tt_memory
+from tensorquantlib.tt.ops import tt_eval_batch, tt_ranks, tt_memory
 from tensorquantlib.finance.basket import build_pricing_grid_analytic
 
 # Common option parameters
@@ -104,37 +98,11 @@ for d in range(2, 6):
     # Step 2: Accuracy at N_TEST random test points
     test_spots = rng.uniform(S_LO + 2, S_HI - 2, size=(N_TEST, d))
 
-    # Analytic reference (same moment-matching formula used in grid build)
-    # Build a tiny per-point reference from build_pricing_grid_analytic at size 2
-    # Faster: just evaluate a new tiny grid around each test point.
-    # FASTER shortcut: call build_pricing_grid_analytic at n_points=2 and
-    #   evaluate corner prices … but that's complicated.
-    # Instead: build a 1-point "grid" by evaluating the moment-matching formula
-    # directly.  We replicate the logic from basket.py for speed.
-    from scipy.stats import norm as _snorm
-
+    # The same formula, evaluated at each test point
     def _analytic_basket(spots: np.ndarray) -> float:
-        """Moment-matching analytic basket call price."""
-        spots = np.asarray(spots, dtype=float)
-        _sigma = np.asarray(sigma, dtype=float)
-        _weights = np.asarray(weights, dtype=float)
-        F  = spots * np.exp(r * T)
-        E_B  = float(np.dot(_weights, F))
-        # second moment (diagonal dominates with zero correlation assumption)
-        E_B2 = float(
-            np.sum(_weights[:, None] * _weights[None, :] *
-                   F[:, None] * F[None, :] *
-                   np.where(np.eye(d, dtype=bool),
-                            np.exp(_sigma[None, :] ** 2 * T),
-                            1.0))
-        )
-        sig2 = np.log(max(E_B2, 1e-300)) - 2.0 * np.log(max(E_B, 1e-300))
-        sig_X = np.sqrt(max(sig2, 1e-24))
-        sqrtT = np.sqrt(T)
-        d1 = (np.log(max(E_B, 1e-300) / K) + 0.5 * sig2 * T) / (sig_X * sqrtT)
-        d2 = d1 - sig_X * sqrtT
-        disc = np.exp(-r * T)
-        return max(disc * (E_B * _snorm.cdf(d1) - K * _snorm.cdf(d2)), 0.0)
+        point = [(s, s) for s in spots]
+        grid, _ = build_pricing_grid_analytic(point, K, T, r, sigma, weights, n_points=1)
+        return float(grid.item())
 
     t_ref = time.perf_counter()
     ref_prices = np.array([_analytic_basket(test_spots[i]) for i in range(N_TEST)])
@@ -183,28 +151,11 @@ sigma5   = [0.20] * d5
 weights5 = [1.0 / d5] * d5
 axes5    = [np.linspace(S_LO, S_HI, N_PTS)] * d5
 
-from scipy.stats import norm as _snorm5
-
 def _basket_pricer_fn(*indices):
-    """Basket pricer indexed on the grid axes (called by TT-Cross)."""
-    spots = np.array([axes5[k][i] for k, i in enumerate(indices)], dtype=float)
-    _sigma = np.asarray(sigma5, dtype=float)
-    _w     = np.asarray(weights5, dtype=float)
-    F      = spots * np.exp(r * T)
-    E_B   = float(np.dot(_w, F))
-    E_B2  = float(
-        np.sum(_w[:, None] * _w[None, :] *
-               F[:, None] * F[None, :] *
-               np.where(np.eye(d5, dtype=bool),
-                        np.exp(_sigma[None, :] ** 2 * T), 1.0))
-    )
-    sig2  = np.log(max(E_B2, 1e-300)) - 2.0 * np.log(max(E_B, 1e-300))
-    sig_X = np.sqrt(max(sig2, 1e-24))
-    sqrtT = np.sqrt(T)
-    d1    = (np.log(max(E_B, 1e-300) / K) + 0.5 * sig2 * T) / (sig_X * sqrtT)
-    d2    = d1 - sig_X * sqrtT
-    disc  = np.exp(-r * T)
-    return max(disc * (E_B * _snorm5.cdf(d1) - K * _snorm5.cdf(d2)), 0.0)
+    """Price one grid point (called by TT-Cross)."""
+    spot = [(axes5[k][i], axes5[k][i]) for k, i in enumerate(indices)]
+    grid, _ = build_pricing_grid_analytic(spot, K, T, r, sigma5, weights5, n_points=1)
+    return float(grid.item())
 
 t0_cross = time.perf_counter()
 surr_cross = TTSurrogate.from_function(
@@ -222,15 +173,10 @@ full_grid_bytes = N_PTS ** d5 * 8
 ranks_cross = tt_ranks(surr_cross.cores)
 mem_cross   = tt_memory(surr_cross.cores)
 
-# Quick accuracy check at 100 test pts
-test5 = rng.uniform(S_LO + 2, S_HI - 2, size=(100, d5))
-ref5  = np.array([
-    _basket_pricer_fn(*[
-        int(np.searchsorted(axes5[k], test5[i, k])) for k in range(d5)
-    ])
-    for i in range(100)
-])
-surr5 = surr_cross.evaluate(test5)
+# Accuracy at 100 random grid points
+test5 = rng.integers(0, N_PTS, size=(100, d5))
+ref5  = np.array([_basket_pricer_fn(*idx) for idx in test5])
+surr5 = tt_eval_batch(surr_cross.cores, test5)
 mask5 = ref5 > 0.05
 rel5  = float(np.mean(np.abs(surr5[mask5] - ref5[mask5]) / ref5[mask5]) * 100) if mask5.sum() > 0 else float("nan")
 
@@ -254,7 +200,7 @@ for row in rows:
 print(f"\n  TT-Cross d=5: build {fmt_ms(t_cross)} | ranks {ranks_cross} | "
       f"memory {mem_cross / 1024:.0f} kB | rel MAE {rel5:.2f}%")
 
-print(f"\n  KEY INSIGHT:")
+print(f"\n  In short:")
 print(f"  Full 5-asset grid = {N_PTS**5:,} pts × 8 B = {fmt_mb(N_PTS**5 * 8)}")
 print(f"  TT-SVD d=5 memory = {tt_memory(surr.cores) / 1024:.0f} kB  ({N_PTS**5 * 8 / tt_memory(surr.cores):.0f}× smaller)")
 print(f"  TT-Cross never builds the full grid (only samples O(d·r²·n) points)")

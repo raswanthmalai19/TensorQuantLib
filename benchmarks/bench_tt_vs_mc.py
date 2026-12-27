@@ -9,6 +9,7 @@ Measures:
 3. TT evaluation speed vs direct grid lookup
 4. Memory usage comparison
 5. Accuracy vs tolerance trade-off
+6. TT-cross, which never builds the full grid, for 5 to 10 assets
 
 Usage:
     python3 benchmarks/bench_tt_vs_mc.py
@@ -187,6 +188,52 @@ def benchmark_memory_scaling():
               f"{tt_kb:8.1f}  {ratio:8.0f}×  {s['max_rank']:8d}")
 
 
+def benchmark_tt_cross():
+    """Build the table from a few thousand prices instead of all of them."""
+    print("\n" + "=" * 70)
+    print("  Benchmark 5: TT-Cross, Without the Full Grid")
+    print("=" * 70)
+
+    n_points = 15
+    axis = np.linspace(80, 120, n_points)
+    print(f"\n  Grid: {n_points} pts/axis, eps=1e-3, errors at 2,000 random grid points\n")
+    print(f"  {'Assets':>6s}  {'Full Entries':>15s}  {'Prices used':>11s}  {'TT KB':>8s}  "
+          f"{'Max Rank':>8s}  {'Error':>8s}  {'Largest':>8s}  {'Seconds':>8s}")
+    print("  " + "  ".join("-" * w for w in (6, 15, 11, 8, 8, 8, 8, 8)))
+
+    for n_assets in [5, 6, 8, 10]:
+        sigma = [0.2 + 0.02 * i for i in range(n_assets)]
+        weights = [1.0 / n_assets] * n_assets
+        used = 0
+
+        def price(*indices):
+            nonlocal used
+            used += 1
+            spot = [(axis[i], axis[i]) for i in indices]
+            grid, _ = build_pricing_grid_analytic(
+                spot, K=100, T=1.0, r=0.05, sigma=sigma, weights=weights, n_points=1
+            )
+            return float(grid.item())
+
+        t0 = time.perf_counter()
+        surr = TTSurrogate.from_function(
+            price, [axis] * n_assets, eps=1e-3, max_rank=15, n_sweeps=6
+        )
+        seconds = time.perf_counter() - t0
+        prices_used = used
+
+        rng = np.random.default_rng(0)
+        indices = rng.integers(0, n_points, size=(2_000, n_assets))
+        exact = np.array([price(*idx) for idx in indices])
+        gap = tt_eval_batch(surr.cores, indices) - exact
+        error = np.linalg.norm(gap) / np.linalg.norm(exact)
+
+        s = surr.summary()
+        print(f"  {n_assets:6d}  {n_points ** n_assets:15,}  {prices_used:11,}  "
+              f"{s['tt_memory_KB']:8.1f}  {s['max_rank']:8d}  {error:8.1e}  "
+              f"{np.max(np.abs(gap)):8.3f}  {seconds:8.1f}")
+
+
 def main():
     print("\n" + "=" * 70)
     print("  TensorQuantLib: Benchmark Suite")
@@ -196,6 +243,7 @@ def main():
     benchmark_evaluation_speed()
     benchmark_surrogate_e2e()
     benchmark_memory_scaling()
+    benchmark_tt_cross()
 
     print("\n" + "=" * 70)
     print("  All benchmarks complete.")

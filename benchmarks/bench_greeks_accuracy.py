@@ -141,8 +141,8 @@ print(f"  Accuracy test (MAE < 1e-6): {pass_fail}")
 
 # ============================================================================
 # Section 3: Second-Order Greeks Accuracy
-# second_order_greeks uses 5 forward evaluations (hybrid semi-analytic).
-# Gamma is compared against the analytic formula; Vanna and Volga are shown.
+# second_order_greeks takes central differences over a 3 by 3 grid of prices.
+# All three are compared with their closed forms.
 # ============================================================================
 section(3, f"Second-Order Greeks: Gamma/Vanna/Volga ({N_SO} random points)")
 
@@ -173,11 +173,18 @@ print(f"  Throughput             : {N_SO / t_so:,.0f} points/sec")
 print(f"  Gamma vs analytic:")
 print(f"    MAE                  : {mae_gamma:.2e}")
 print(f"    Max absolute error   : {max_gamma:.2e}")
-print(f"  Vanna range : [{so_vanna.min():.4f}, {so_vanna.max():.4f}]")
-print(f"  Volga range : [{so_volga.min():.4f}, {so_volga.max():.4f}]")
 
-gpass = "PASS" if mae_gamma < 2e-3 else "FAIL"
-print(f"  Accuracy test (MAE < 2e-3): {gpass}  [finite-diff hybrid, ~0.3% of gamma range]")
+# Vanna and Volga vs analytic
+d1 = (np.log(so_S / K) + (r - q + 0.5 * so_sig**2) * T) / (so_sig * np.sqrt(T))
+d2 = d1 - so_sig * np.sqrt(T)
+vega = np.array([bs_vega(so_S[i], K, T, r, so_sig[i], q) for i in range(N_SO)])
+ref_vanna = -vega * d2 / (so_S * so_sig * np.sqrt(T))
+ref_volga = vega * d1 * d2 / so_sig
+print(f"  Vanna vs analytic, max absolute error : {np.max(np.abs(so_vanna - ref_vanna)):.2e}")
+print(f"  Volga vs analytic, max absolute error : {np.max(np.abs(so_volga - ref_volga)):.2e}")
+
+gpass = "PASS" if mae_gamma < 1e-6 else "FAIL"
+print(f"  Accuracy test (gamma MAE < 1e-6): {gpass}")
 
 # ============================================================================
 # Section 4: Full 5-Greek Compute (Delta/Vega/Gamma/Vanna/Volga via compute_greeks)

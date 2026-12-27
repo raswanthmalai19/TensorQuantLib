@@ -6,7 +6,10 @@ Installation
 
 .. code-block:: bash
 
-   pip install tensorquantlib
+   pip install git+https://github.com/raswanthmalai19/TensorQuantLib.git
+
+PyPI still has 0.3.0 from March 2026. Several formulas have been corrected since
+then, so use the GitHub version until the next release.
 
 For development:
 
@@ -44,7 +47,7 @@ compressed table:
    price = surr.evaluate([100.0, 105.0, 95.0])
    print(f"Price: {price:.4f}")
 
-   # Compute finite-difference Greeks
+   # Delta and gamma, from differences over one grid cell
    greeks = surr.greeks([100.0, 105.0, 95.0])
    print(f"Deltas: {greeks['delta']}")
    print(f"Gammas: {greeks['gamma']}")
@@ -127,7 +130,8 @@ Use the ``Tensor`` class for automatic differentiation:
 Second-Order Greeks
 -------------------
 
-Each one takes the gradient from autodiff and bumps it once more:
+Gamma and volga bump the gradient that autodiff gives. Vanna takes differences of
+the price in both directions:
 
 .. code-block:: python
 
@@ -139,6 +143,9 @@ Each one takes the gradient from autodiff and bumps it once more:
    print(f"Gamma: {gamma_autograd(bs_price_tensor, **args):.6f}")
    print(f"Vanna: {vanna_autograd(bs_price_tensor, **args):.6f}")
    print(f"Volga: {volga_autograd(bs_price_tensor, **args):.6f}")
+
+``compute_greeks`` returns the price, delta, vega and all three of these in one
+call.
 
 
 Heston Stochastic Volatility
@@ -247,7 +254,8 @@ SABR and SVI parameterizations for the volatility smile:
    import numpy as np
 
    # SABR implied vol (Hagan 2002)
-   vol = sabr_implied_vol(F=100, K=100, T=1.0, alpha=0.3, beta=0.5, rho=-0.3, nu=0.4)
+   # At the money it is about alpha / F ** (1 - beta), so 20% here
+   vol = sabr_implied_vol(F=100, K=100, T=1.0, alpha=2.0, beta=0.5, rho=-0.3, nu=0.4)
    print(f"SABR ATM vol: {vol:.4f}")
 
    # SVI parameterization (k = log-moneyness ln(K/F))

@@ -32,6 +32,23 @@ price in the table is simulated, the noise doesn't compress. With 3 assets and
 original at ``eps=1e-3``.
 
 
+More assets
+-----------
+
+Above 5 assets the full table soon gets too big to build. ``from_function`` uses
+TT-cross, which only asks for the prices it needs. With 15 points per asset,
+``eps=1e-3`` and the same smooth formula:
+
+========  =================  ===========  ==========  =====
+Assets    Full table         Prices used  Compressed  Error
+========  =================  ===========  ==========  =====
+5         759,375            682          3.9 KB      0.1%
+6         11,390,625         2,371        7.3 KB      0.02%
+8         2,562,890,625      2,993        9.4 KB      0.07%
+10        576,650,390,625    1,309        8.7 KB      0.1%
+========  =================  ===========  ==========  =====
+
+
 Reading prices
 --------------
 

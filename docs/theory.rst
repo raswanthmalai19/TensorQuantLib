@@ -67,26 +67,26 @@ built from the supported operations.
 Second-Order Automatic Differentiation
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Second-order Greeks are computed via a **4-point finite-difference stencil**
-on the forward pricing function:
+``second_order_greeks`` prices the option on a 3 by 3 grid of spots and
+volatilities and takes central differences:
 
 .. math::
 
    \Gamma = \frac{\partial^2 V}{\partial S^2}
-   \approx \frac{V(S+h, \sigma) + V(S-h, \sigma) - 2V_0}{h^2}
+   \approx \frac{V(S+h_S, \sigma) + V(S-h_S, \sigma) - 2V_0}{h_S^2}
 
 .. math::
 
    \text{Volga} = \frac{\partial^2 V}{\partial \sigma^2}
-   \approx \frac{V(S, \sigma+h) + V(S, \sigma-h) - 2V_0}{h^2}
+   \approx \frac{V(S, \sigma+h_\sigma) + V(S, \sigma-h_\sigma) - 2V_0}{h_\sigma^2}
 
 .. math::
 
    \text{Vanna} = \frac{\partial^2 V}{\partial S \, \partial \sigma}
    \approx \frac{V_{++} - V_{+-} - V_{-+} + V_{--}}{4 h_S h_\sigma}
 
-All three Greeks share the same 4 corner evaluations, making the combined
-computation more efficient than separate calls.
+``gamma_autograd`` and ``volga_autograd`` difference the gradient from
+``backward()`` instead, so they need only two evaluations each.
 
 
 Black-Scholes Model
@@ -186,9 +186,15 @@ A basket call on :math:`d` assets with weights :math:`w_i` pays
 where :math:`Z \sim \mathcal{N}(0, \Sigma)` and :math:`\Sigma` is the
 correlation matrix (Cholesky-factored for sampling).
 
-**Analytic approximation** (Gentle, 1993): match the first two moments of the
-basket to a lognormal distribution, then apply the Black-Scholes formula with
-the matched parameters :math:`\mu_B, \sigma_B`.
+**Analytic approximation** (Levy, 1992): take the assets as uncorrelated, match
+the first two moments of the basket to a lognormal distribution, then apply the
+Black formula. The matched variance covers the whole life of the option:
+
+.. math::
+
+   \sigma_B^2 = \ln \mathbb{E}[B_T^2] - 2 \ln \mathbb{E}[B_T], \quad
+   d_1 = \frac{\ln(\mathbb{E}[B_T]/K) + \tfrac{1}{2}\sigma_B^2}{\sigma_B}, \quad
+   d_2 = d_1 - \sigma_B
 
 
 SABR Model
@@ -319,6 +325,10 @@ The price is a weighted sum of Black-Scholes prices:
    C = \sum_{n=0}^{\infty} \frac{e^{-\lambda' T} (\lambda' T)^n}{n!}
    \cdot \text{BS}(S, K, T, r_n, \sigma_n)
 
+with :math:`k = e^{\mu_j + \sigma_j^2/2} - 1`, :math:`\lambda' = \lambda(1+k)`,
+:math:`r_n = r - \lambda k + n \ln(1+k)/T` and
+:math:`\sigma_n^2 = \sigma^2 + n \sigma_j^2/T`.
+
 
 Black-76 for IR Derivatives
 -----------------------------
@@ -348,13 +358,20 @@ The **TTSurrogate** workflow:
 2. Compress the grid using TT-SVD.
 3. Evaluate prices at new points via **multi-linear interpolation** on the
    compressed TT cores, avoiding full grid reconstruction.
-4. Compute Greeks via **finite differences** on the surrogate.
+4. Compute Greeks via **central differences** over one grid cell.
+
+When the full grid is too large, steps 1 and 2 are replaced by **TT-cross**
+(Oseledets and Tyrtyshnikov, 2010). It sweeps over the cores, evaluates the price
+on a few rows and columns of each, and keeps the rows that the others can be
+interpolated from.
 
 
 References
 ----------
 
 - I. V. Oseledets, *Tensor-Train Decomposition*, SIAM J. Sci. Comput., 2011.
+- I. V. Oseledets and E. E. Tyrtyshnikov, *TT-cross Approximation for Multidimensional Arrays*, Linear Algebra Appl., 2010.
+- E. Levy, *Pricing European Average Rate Currency Options*, J. Int. Money & Finance, 1992.
 - S. L. Heston, *A Closed-Form Solution for Options with Stochastic Volatility*, RFS, 1993.
 - L. B. G. Andersen, *Efficient Simulation of the Heston Stochastic Volatility Model*, J. Comp. Fin., 2008.
 - F. A. Longstaff and E. S. Schwartz, *Valuing American Options by Simulation*, RFS, 2001.

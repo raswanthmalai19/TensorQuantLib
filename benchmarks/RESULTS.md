@@ -1,6 +1,6 @@
 # Benchmark results
 
-Run on 25 December 2026 with `python benchmarks/bench_tt_vs_mc.py`, on a 4-core x86-64 Linux machine with Python 3.13 and NumPy 2.5. Sizes and errors should repeat anywhere. Speeds won't.
+Run on 25 December 2026 (the TT-cross section on 27 December) with `python benchmarks/bench_tt_vs_mc.py`, on a 4-core x86-64 Linux machine with Python 3.13 and NumPy 2.5. Sizes and errors should repeat anywhere. Speeds won't.
 
 All the price tables here are basket calls with K=100, T=1 and spots from 80 to 120.
 
@@ -29,6 +29,19 @@ The same kind of table, with every price simulated from 20,000 paths (`build_pri
 | 3 | 10 | 1e-3 | 0.8x | 10 |
 
 Below the noise of the simulation there is nothing left to compress. At `eps=1e-3` the compressed table is larger than the original.
+
+## More assets, without the full table
+
+`TTSurrogate.from_function` uses TT-cross, which picks the entries it needs instead of filling the table. 15 points per asset, `eps=1e-3`, prices from the same formula:
+
+| Assets | Entries | Prices used | Compressed | Max rank | Error | Largest error |
+|---|---|---|---|---|---|---|
+| 5 | 759,375 | 682 | 3.9 KB | 3 | 9.5e-04 | 0.066 |
+| 6 | 11,390,625 | 2,371 | 7.3 KB | 4 | 1.6e-04 | 0.006 |
+| 8 | 2,562,890,625 | 2,993 | 9.4 KB | 4 | 7.4e-04 | 0.017 |
+| 10 | 576,650,390,625 | 1,309 | 8.7 KB | 3 | 1.0e-03 | 0.046 |
+
+Both errors are measured at 2,000 random entries that TT-cross wasn't told about. The first is relative, the second is in price units. Each table took about a second or less. This is the easy case again: with simulated prices the noise would keep the error up.
 
 ## Tolerance
 

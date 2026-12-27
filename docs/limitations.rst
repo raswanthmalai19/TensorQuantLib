@@ -9,10 +9,12 @@ list is in `LIMITATIONS.md
 Tensor trains
 -------------
 
-- **More than 5 assets is untested.** The full grid has to be built first with
-  ``from_basket_analytic`` and ``from_basket_mc``, and it grows as points to
-  the power of assets. ``from_function`` samples the grid with TT-cross
-  instead, but it hasn't been measured at that size.
+- **The full grid gets too big after about 5 assets.** ``from_basket_analytic``
+  and ``from_basket_mc`` build it first, and it grows as points to the power of
+  assets. ``from_function`` samples the grid with TT-cross instead. It has been
+  measured up to 10 assets, but only with a smooth formula.
+- **TT-cross estimates its own error.** It stops when 200 random points are
+  within ``eps`` on average, so a corner it never looked at can be worse.
 - **Noise doesn't compress.** A table from a formula shrinks a lot. A table
   where every price is simulated doesn't, and at ``eps=1e-3`` it comes out
   larger than it went in.
@@ -27,6 +29,8 @@ Tensor trains
   between points the surrogate interpolates in straight lines.
 - **Outside the grid you get the edge.** A spot price beyond the range you
   built is moved to the nearest edge without a warning.
+- **Greeks are as coarse as the grid.** The surrogate's delta and gamma are
+  differences over one grid cell, so use more points if you need them sharper.
 
 
 Basket prices
@@ -48,6 +52,11 @@ Models
 - American, arithmetic Asian, cliquet and rainbow prices come from simulation,
   so they carry sampling error. Ask for it with ``return_stderr=True`` where
   the function has it.
+- The barrier and lookback formulas assume that the price is watched all the
+  time. The simulations only look once per step, so the two differ a little: a
+  knock-out is worth more in the simulation and a lookback less.
+- Barrier rebates are paid at expiry, also when the option is knocked out
+  early.
 - The Longstaff-Schwartz price depends on the number of steps and on the
   polynomial used in the regression.
 - SABR uses Hagan's approximation, which gets worse for long maturities and
@@ -71,6 +80,8 @@ Speed and checking
 
 - One CPU thread and no GPU support.
 - There are no published timings for the individual pricers yet.
-- The tests compare prices with known formulas, with put-call parity and with
-  simulation. They don't yet compare against QuantLib.
+- Version 0.3.0 on PyPI has mistakes that are corrected in the repository. They
+  are listed under "Fixed" in the :doc:`changelog`.
+- The tests compare prices with published values, known formulas and separate
+  simulations. They don't yet compare against QuantLib.
 - It is alpha software and hasn't been used to trade.

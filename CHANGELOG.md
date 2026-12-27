@@ -2,9 +2,37 @@
 
 ## Unreleased
 
+Every pricer was checked against published values, closed forms or a separate simulation. The mistakes below are also in 0.3.0, the version on PyPI. The checks are now part of the tests, mostly in `tests/test_reference_values.py`.
+
+### Fixed
+
+- `heston_price` counted the drift `r - q` twice. With the parameters in the README the price was 10.20 instead of 10.39, and out of the money calls were off by more than 10%. `heston_greeks` and `HestonCalibrator` use it, so they were wrong too.
+- `second_order_greeks` and `compute_greeks` gave a volga of about 4700 instead of 9.85 for an ordinary option, because part of the gamma ended up in it.
+- `build_pricing_grid_analytic` and `TTSurrogate.from_basket_analytic` counted the maturity twice, so prices were only right for one year.
+- `TTSurrogate.greeks` took gamma over a bump smaller than a grid cell, which gave zero almost everywhere, and halved delta at the edge of the grid.
+- `tt_cross` and `TTSurrogate.from_function` never went above rank 2, whatever `eps` and `max_rank` said. TT-cross is rewritten, stops when it reaches `eps` and has been measured up to 10 assets.
+- `lookback_floating_analytic` was wrong, `lookback_fixed_analytic` was wrong for options that start in the money, and both failed or were wrong at `r = q`.
+- `barrier_price` was wrong for down barriers above the strike on calls and up barriers below the strike on puts, ignored `rebate`, and gave nonsense when the spot had already passed the barrier.
+- `digital_greeks` had the wrong rho, the wrong theta for puts and with dividends, and the wrong gamma for asset-or-nothing options. Theta and rho of asset-or-nothing options are no longer `nan`.
+- `quanto_option` grew the asset at the domestic rate and ignored `r_f`.
+- `american_option_lsm` could return less than exercising today pays.
+- `asian_price_cv` used the continuous average as its control, which moved the price when there are few averaging dates.
+- The standard errors of the antithetic, Sobol and stratified pricers didn't show what the methods gain, so `compare_variance_reduction` rated them all about 1.0. Importance sampling moved puts the wrong way.
+- `vasicek_bond_price` without mean reversion left out the volatility, `cds_spread` returned 0 for less than one premium period, and `PortfolioRisk.max_drawdown` skipped a loss on the first day.
+- `GammaScalpingStrategy` held plus the straddle's delta instead of minus.
+- The tutorial notebook had calls that no longer worked.
+
+### Added
+
+- `asian_geometric_price` takes `n_steps`, for an average over fixed dates.
+- The examples in the README, the docs, the tutorial and `examples/` run as tests.
+
+### Changed
+
+- Closed the type-hint gaps in `finance/`, so `mypy --strict` passes on the whole package. Thanks to Tyler Riccardi ([#9](https://github.com/raswanthmalai19/TensorQuantLib/pull/9)).
 - Rewrote the README, the limitations and the performance page, and ran the size benchmarks again. The older 42x figure came from a basket formula that has since changed.
 - Corrected the documentation examples that no longer matched the code.
-- Added type hints outside `finance/`, and turned the documentation examples into tests.
+- Added type hints outside `finance/`.
 
 ## 0.3.0 (23 March 2026)
 
