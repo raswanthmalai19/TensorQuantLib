@@ -5,7 +5,7 @@ on:
     types: [published]
 
 permissions:
-  id-token: write
+  contents: read
 
 jobs:
   build:
@@ -20,15 +20,18 @@ jobs:
           python-version: "3.12"
 
       - name: Install build tools
-        run: pip install build
+        run: pip install build twine
 
       - name: Build package
         run: python -m build
 
       - name: Verify package
-        run: |
-          pip install twine
-          twine check dist/*
+        run: twine check --strict dist/*
+
+      - name: Check that the tag matches the version
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: test -f "dist/tensorquantlib-${TAG#v}.tar.gz"
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
@@ -36,28 +39,40 @@ jobs:
           name: dist
           path: dist/
 
-  test-pypi:
-    name: Publish to TestPyPI
+  check:
+    name: Install the ${{ matrix.kind }} (Python ${{ matrix.python-version }}, ${{ matrix.os }})
     needs: build
-    runs-on: ubuntu-latest
-    environment: testpypi
-    permissions:
-      id-token: write
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python-version: ["3.10", "3.14"]
+        kind: [whl, tar.gz]
+    defaults:
+      run:
+        shell: bash
     steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
       - name: Download artifacts
         uses: actions/download-artifact@v4
         with:
           name: dist
           path: dist/
 
-      - name: Publish to TestPyPI
-        uses: pypa/gh-action-pypi-publish@release/v1
-        with:
-          repository-url: https://test.pypi.org/legacy/
+      - name: Install and price a few options
+        run: |
+          pip install dist/*.${{ matrix.kind }}
+          python .github/check_install.py
 
   pypi:
     name: Publish to PyPI
-    needs: [build, test-pypi]
+    needs: check
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
