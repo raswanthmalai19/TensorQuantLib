@@ -90,7 +90,7 @@ def _heston_cf(
     """
     kappa, theta, xi, rho, v0 = params.kappa, params.theta, params.xi, params.rho, params.v0
 
-    x = np.log(S) + (r - q) * T
+    x = np.log(S)  # the drift (r - q) * T is part of C below
 
     # Standard Heston characteristic function (Albrecher et al. 2007 stable form)
     d = np.sqrt((rho * xi * 1j * phi - kappa) ** 2 + xi**2 * (1j * phi + phi**2))

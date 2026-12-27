@@ -50,10 +50,10 @@ class TestHestonPrice:
         call = heston_price(S, K, T, r, default_params, q=q, option_type="call")
         put = heston_price(S, K, T, r, default_params, q=q, option_type="put")
         parity = S * np.exp(-q * T) - K * np.exp(-r * T)
-        assert abs((call - put) - parity) < 0.5  # loose tolerance due to quad
+        assert abs((call - put) - parity) < 1e-9
 
     def test_mc_vs_analytic_atm(self, default_params):
-        """MC and analytic price should agree within reasonable tolerance for ATM."""
+        """The formula has to land inside the error of the simulation."""
         price_analytic = heston_price(100, 100, 1.0, 0.05, default_params)
         price_mc, stderr = heston_price_mc(
             100,
@@ -66,15 +66,14 @@ class TestHestonPrice:
             seed=42,
             return_stderr=True,
         )
-        # Allow up to 10*stderr + 1.5 to account for Euler discretisation bias
-        assert abs(price_analytic - price_mc) < 10 * float(stderr) + 1.5
+        assert abs(price_analytic - price_mc) < 4 * float(stderr)
 
     def test_itm_call_bounded(self, default_params):
         """Deep ITM call should approach S - K*exp(-rT)."""
         S, K, T, r = 200, 100, 1.0, 0.05
         price = heston_price(S, K, T, r, default_params)
         intrinsic = S - K * np.exp(-r * T)
-        assert price >= intrinsic - 0.5  # within numeric tolerance
+        assert intrinsic - 1e-3 <= price < intrinsic + 0.1
 
 
 class TestHestonGreeks:
