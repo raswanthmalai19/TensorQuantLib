@@ -98,14 +98,13 @@ class TestQuanto:
     """Tests for Quanto options."""
 
     def test_reduces_to_bs_when_no_fx_vol(self):
-        """Quanto with sigma_fx=0 and rho=0 should be fx_rate * BS(r_d)."""
-        S, K, T, r_d, sigma = 100.0, 100.0, 1.0, 0.05, 0.2
+        """Without FX risk it is a foreign option, discounted at the domestic rate."""
+        S, K, T, r_d, r_f, sigma = 100.0, 100.0, 1.0, 0.05, 0.02, 0.2
         quanto = quanto_option(
-            S, K, T, r_d=r_d, r_f=0.02, sigma_s=sigma, sigma_fx=0.0, rho=0.0, fx_rate=1.0
+            S, K, T, r_d=r_d, r_f=r_f, sigma_s=sigma, sigma_fx=0.0, rho=0.0, fx_rate=1.0
         )
-        # With rho=0 and sigma_fx=0, quanto-adjusted rate = r_d
-        bs_call = float(bs_price_numpy(S, K, T, r_d, sigma))
-        assert abs(quanto - bs_call) < 0.01
+        foreign_call = float(bs_price_numpy(S, K, T, r_f, sigma))
+        assert abs(quanto - np.exp((r_f - r_d) * T) * foreign_call) < 1e-9
 
     def test_positive_prices(self):
         call = quanto_option(100, 100, 1.0, 0.05, 0.02, 0.2, 0.1, -0.3, 1.0, "call")

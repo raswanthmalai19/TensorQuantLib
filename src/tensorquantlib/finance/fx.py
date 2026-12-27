@@ -157,8 +157,8 @@ def quanto_option(
 ) -> float:
     """Quanto option pricing (option on foreign asset, settled in domestic currency).
 
-    The quanto adjustment modifies the drift of the foreign asset due to
-    the correlation between the asset and the FX rate.
+    The asset grows at the foreign rate, less an adjustment for its correlation
+    with the FX rate, and the payoff is discounted at the domestic rate.
 
     Parameters
     ----------
@@ -177,7 +177,7 @@ def quanto_option(
     sigma_fx : float
         Volatility of the FX rate.
     rho : float
-        Correlation between the asset and FX rate.
+        Correlation between the asset and FX rate (domestic per foreign).
     fx_rate : float
         Fixed FX rate at which payoff is converted.
     option_type : str
@@ -189,7 +189,7 @@ def quanto_option(
         Quanto option price in domestic currency.
     """
     # Quanto-adjusted drift rate
-    r_q = r_d - rho * sigma_s * sigma_fx
+    r_q = r_f - rho * sigma_s * sigma_fx
 
     d1 = (np.log(S / K) + (r_q + 0.5 * sigma_s**2) * T) / (sigma_s * np.sqrt(T))
     d2 = d1 - sigma_s * np.sqrt(T)

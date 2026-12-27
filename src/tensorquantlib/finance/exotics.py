@@ -16,6 +16,11 @@ for the following option types built on log-normal GBM dynamics:
         barrier_price        -- Analytic single-barrier option (Reiner-Rubinstein)
         barrier_price_mc     -- Monte Carlo barrier option price
 
+    Lookback, cliquet and rainbow options:
+        lookback_fixed_analytic, lookback_floating_analytic, lookback_price_mc
+        cliquet_price_mc     -- Monte Carlo ratchet option
+        rainbow_price_mc     -- Monte Carlo best-of and worst-of options
+
 All analytic formulas assume GBM with constant parameters.
 
 References:
@@ -24,7 +29,11 @@ References:
 
     Rubinstein, M. & Reiner, E. (1991). Breaking Down the Barriers. Risk 4(8), 28-35.
 
-    Reiner, E. (1992). Quanto Mechanics. Risk 5(3), 59-63.
+    Goldman, M.B., Sosin, H.B. & Gatto, M.A. (1979). Path Dependent Options: "Buy at the Low,
+    Sell at the High". Journal of Finance, 34(5), 1111-1127.
+
+    Conze, A. & Viswanathan (1991). Path Dependent Options: The Case of Lookback Options.
+    Journal of Finance, 46(5), 1893-1907.
 """
 
 from __future__ import annotations
@@ -143,14 +152,15 @@ def asian_geometric_price(
     sigma: float,
     q: float = 0.0,
     option_type: str = "call",
+    n_steps: int | None = None,
 ) -> float:
-    """Closed-form price for continuous geometric-average Asian option (Kemna & Vorst 1990).
-
-    Applicable to continuous monitoring (limit of n_steps → ∞).
+    """Closed-form price of a geometric-average Asian option (Kemna & Vorst 1990).
 
     Args:
         S, K, T, r, sigma, q: Standard Black-Scholes inputs.
         option_type: 'call' or 'put'.
+        n_steps: Average over this many equally spaced dates, the last one at T.
+            Leave it out for a continuous average.
 
     Returns:
         Geometric Asian option price.
@@ -160,17 +170,24 @@ def asian_geometric_price(
         >>> 5.0 < p < 12.0
         True
     """
-    # Adjusted parameters for geometric average
-    sigma_geo = sigma / np.sqrt(3.0)
-    b = 0.5 * (r - q - sigma**2 / 6.0)
+    # The log of the average is normal, with these parameters
+    drift = r - q - 0.5 * sigma**2
+    if n_steps is None:
+        mean = np.log(S) + 0.5 * drift * T
+        var = sigma**2 * T / 3.0
+    else:
+        n = n_steps
+        mean = np.log(S) + drift * T * (n + 1) / (2.0 * n)
+        var = sigma**2 * T * (n + 1) * (2 * n + 1) / (6.0 * n**2)
 
-    d1 = (np.log(S / K) + (b + 0.5 * sigma_geo**2) * T) / (sigma_geo * np.sqrt(T))
-    d2 = d1 - sigma_geo * np.sqrt(T)
+    d2 = (mean - np.log(K)) / np.sqrt(var)
+    d1 = d2 + np.sqrt(var)
+    forward = np.exp(mean + 0.5 * var)  # expected value of the average
 
     if option_type == "call":
-        price = S * np.exp((b - r) * T) * norm.cdf(d1) - K * np.exp(-r * T) * norm.cdf(d2)
+        price = np.exp(-r * T) * (forward * norm.cdf(d1) - K * norm.cdf(d2))
     else:
-        price = K * np.exp(-r * T) * norm.cdf(-d2) - S * np.exp((b - r) * T) * norm.cdf(-d1)
+        price = np.exp(-r * T) * (K * norm.cdf(-d2) - forward * norm.cdf(-d1))
 
     return float(price)
 
@@ -264,11 +281,11 @@ def digital_greeks(
         delta = sign * factor * phi_d2 / (S * sigma * np.sqrt(T))
         gamma = -sign * factor * phi_d2 * d1 / (S**2 * sigma**2 * T)
         vega = -sign * factor * phi_d2 * d1 / sigma
-        theta = sign * factor * r * float(norm.cdf(sign * d2)) + sign * factor * phi_d2 * (
-            d1 / (2 * T) - r / (sigma * np.sqrt(T))
+        theta = factor * r * float(norm.cdf(sign * d2)) + sign * factor * phi_d2 * (
+            d1 / (2 * T) - (r - q) / (sigma * np.sqrt(T))
         )
-        rho = -T * float(
-            digital_price(S, K, T, r, sigma, q, option_type, payoff_type, payoff_amount)
+        rho = -T * factor * float(norm.cdf(sign * d2)) + sign * factor * phi_d2 * (
+            np.sqrt(T) / sigma
         )
     else:
         # Asset-or-nothing greeks
@@ -281,11 +298,13 @@ def digital_greeks(
             * np.exp(-q * T)
             * phi_d1
             * (1.0 / (S * sigma * np.sqrt(T)))
-            * (1.0 - d2 / (sigma * np.sqrt(T)))
+            * (1.0 - d1 / (sigma * np.sqrt(T)))
         )
         vega = sign * factor * phi_d1 * (np.sqrt(T) - d1 / sigma)
-        theta = float("nan")  # complex expression omitted here; use FD
-        rho = float("nan")
+        theta = q * factor * ncdf_d1 + sign * factor * phi_d1 * (
+            d1 / (2 * T) - (r - q + 0.5 * sigma**2) / (sigma * np.sqrt(T))
+        )
+        rho = sign * factor * phi_d1 * np.sqrt(T) / sigma
 
     return {
         "delta": float(delta),
@@ -385,6 +404,9 @@ def barrier_price(
         'up-and-in'    call/put  -- activated if S crosses H from below
         'up-and-out'   call/put  -- extinguished if S crosses H from below
 
+    If the spot is already at or past the barrier, an in option is a plain option
+    and an out option is worth nothing apart from its rebate.
+
     Args:
         S: Spot price.
         K: Strike price.
@@ -395,7 +417,8 @@ def barrier_price(
         barrier_type: One of {'down-and-in', 'down-and-out', 'up-and-in', 'up-and-out'}.
         q: Dividend yield.
         option_type: 'call' or 'put'.
-        rebate: Cash rebate paid if barrier is not hit (for out options).
+        rebate: Cash paid at expiry if an out option is knocked out, or if an in
+            option never knocks in.
 
     Returns:
         Barrier option price.
@@ -424,7 +447,13 @@ def barrier_price(
     c = _bs_call(S, K, T, r, b, v)
     p = _bs_put(S, K, T, r, b, v)
 
-    # Haug/Rubinstein-Reiner notation (following FinancePy fx_barrier_option.py exactly)
+    down = barrier_type.startswith("down")
+    if (S <= H) if down else (S >= H):
+        if barrier_type.endswith("out"):
+            return float(rebate * np.exp(-r * T))
+        return c if option_type == "call" else p
+
+    # Reiner-Rubinstein notation
     # ll = (b + sigma^2/2) / sigma^2
     # y  = log(H^2/(S*K))/(sigma*sqrt(T)) + ll*sigma*sqrt(T)
     # x1 = log(S/H)/(sigma*sqrt(T)) + ll*sigma*sqrt(T)
@@ -450,19 +479,9 @@ def barrier_price(
     def c_di_H_gt_K() -> float:
         """Down-and-in call, H > K."""
         return float(
-            S * dq * N(x1)
-            - K * df * N(x1 - sigma_rt)
-            - S * dq * pow_ll * (N(-y) - N(-y1))
-            + K * df * pow_ll2 * (N(-y + sigma_rt) - N(-y1 + sigma_rt))
-        )
-
-    def c_uo() -> float:
-        """Up-and-out call, H > K (the only meaningful case for up-out call)."""
-        return float(
-            S * dq * N(x1)
-            - K * df * N(x1 - sigma_rt)
-            - S * dq * pow_ll * N(y1)
-            + K * df * pow_ll2 * N(y1 - sigma_rt)
+            c
+            - (S * dq * N(x1) - K * df * N(x1 - sigma_rt))
+            + (S * dq * pow_ll * N(y1) - K * df * pow_ll2 * N(y1 - sigma_rt))
         )
 
     def c_ui() -> float:
@@ -481,10 +500,9 @@ def barrier_price(
     def p_ui_H_lt_K() -> float:
         """Up-and-in put, H < K."""
         return float(
-            -S * dq * N(-x1)
-            + K * df * N(-x1 + sigma_rt)
-            + S * dq * pow_ll * (N(y) - N(y1))
-            - K * df * pow_ll2 * (N(y - sigma_rt) - N(y1 - sigma_rt))
+            p
+            - (K * df * N(-x1 + sigma_rt) - S * dq * N(-x1))
+            + (K * df * pow_ll2 * N(-y1 + sigma_rt) - S * dq * pow_ll * N(-y1))
         )
 
     def p_di() -> float:
@@ -506,7 +524,7 @@ def barrier_price(
             if H >= K:
                 price = c_ui()
             else:
-                price = c  # barrier is below strike: always knocked in already
+                price = c  # to pay at all the spot has to pass the barrier on its way up
         else:  # up-and-out
             if H >= K:
                 price = c - c_ui()
@@ -520,7 +538,7 @@ def barrier_price(
         elif barrier_type == "down-and-in":
             if H < K:
                 price = p_di()
-            else:  # H >= K: barrier is at or above strike, always knocked in
+            else:  # H >= K: to pay at all the spot has to pass the barrier on its way down
                 price = p
         else:  # down-and-out
             if H < K:
@@ -528,7 +546,12 @@ def barrier_price(
             else:
                 price = 0.0
 
-    return float(max(price, 0.0))
+    price = max(price, 0.0)
+    if rebate:
+        hit = _indicator_hit(S, H, barrier_type, T, r, v, q)
+        price += rebate * df * (hit if barrier_type.endswith("out") else 1.0 - hit)
+
+    return float(price)
 
 
 def _d1(S: float, K: float, T: float, r: float, sigma: float, q: float) -> float:
@@ -542,18 +565,18 @@ def _d2(S: float, K: float, T: float, r: float, sigma: float, q: float) -> float
 def _indicator_hit(
     S: float, H: float, barrier_type: str, T: float, r: float, sigma: float, q: float
 ) -> float:
-    """Probability of hitting the barrier (approximation via reflection principle)."""
+    """Risk-neutral probability that the spot touches the barrier before expiry."""
     mu = (r - q - 0.5 * sigma**2) / (sigma**2)
     x = np.log(H / S) / (sigma * np.sqrt(T))
     if "down" in barrier_type:
         return float(
-            norm.cdf(-x + mu * sigma * np.sqrt(T))
-            + (H / S) ** (2 * mu) * norm.cdf(-x - mu * sigma * np.sqrt(T))
+            norm.cdf(x - mu * sigma * np.sqrt(T))
+            + (H / S) ** (2 * mu) * norm.cdf(x + mu * sigma * np.sqrt(T))
         )
     else:
         return float(
-            norm.cdf(x - mu * sigma * np.sqrt(T))
-            + (H / S) ** (2 * mu) * norm.cdf(x + mu * sigma * np.sqrt(T))
+            norm.cdf(-x + mu * sigma * np.sqrt(T))
+            + (H / S) ** (2 * mu) * norm.cdf(-x - mu * sigma * np.sqrt(T))
         )
 
 
@@ -581,7 +604,7 @@ def barrier_price_mc(
         barrier: Barrier level.
         barrier_type: 'down-and-in', 'down-and-out', 'up-and-in', 'up-and-out'.
         option_type: 'call' or 'put'.
-        rebate: Rebate paid when knocked out/never knocked in.
+        rebate: Cash paid at expiry when knocked out or never knocked in.
         n_paths, n_steps, seed: Simulation parameters.
         return_stderr: Return (price, stderr) if True.
 
@@ -637,10 +660,11 @@ def lookback_fixed_analytic(
     q: float = 0.0,
     option_type: str = "call",
 ) -> float:
-    """Analytic fixed-strike lookback option price (Goldman-Sosin-Gatto 1979).
+    """Analytic fixed-strike lookback option price (Conze-Viswanathan 1991).
 
     For a fixed-strike lookback call, the payoff is max(S_max - K, 0).
     For a fixed-strike lookback put, the payoff is max(K - S_min, 0).
+    The maximum and the minimum are watched continuously and start at S.
 
     Parameters
     ----------
@@ -651,43 +675,31 @@ def lookback_fixed_analytic(
     float
         Option price.
     """
-    from scipy.stats import norm
-
     b = r - q  # cost of carry
-    s2 = sigma**2
+    sign = 1.0 if option_type == "call" else -1.0
+    df = np.exp(-r * T)
+    s_rt = sigma * np.sqrt(T)
 
-    if option_type == "call":
-        d1 = (np.log(S / K) + (b + 0.5 * s2) * T) / (sigma * np.sqrt(T))
-        d2 = d1 - sigma * np.sqrt(T)
+    # Today's spot is already a maximum and a minimum, so an option that starts in the
+    # money is sure to pay the difference. The rest is an option struck at the spot.
+    in_the_money = max(sign * (S - K), 0.0)
+    X = S if in_the_money > 0.0 else K
 
-        price = (
-            S * np.exp((b - r) * T) * norm.cdf(d1)
-            - K * np.exp(-r * T) * norm.cdf(d2)
-            + S
-            * np.exp(-r * T)
-            * (s2 / (2.0 * b))
-            * (
-                -((S / K) ** (-2.0 * b / s2)) * norm.cdf(d1 - 2.0 * b * np.sqrt(T) / sigma)
-                + np.exp(b * T) * norm.cdf(d1)
-            )
-        )
+    d1 = (np.log(S / X) + (b + 0.5 * sigma**2) * T) / s_rt
+    d2 = d1 - s_rt
+    vanilla = sign * (S * np.exp((b - r) * T) * norm.cdf(sign * d1) - X * df * norm.cdf(sign * d2))
+
+    # What it adds to be paid on the best price instead of the last one
+    if abs(b) < 1e-7:
+        extra = S * df * s_rt * (norm.pdf(d1) + sign * d1 * norm.cdf(sign * d1))
     else:
-        d1 = (np.log(S / K) + (b + 0.5 * s2) * T) / (sigma * np.sqrt(T))
-        d2 = d1 - sigma * np.sqrt(T)
-
-        price = (
-            K * np.exp(-r * T) * norm.cdf(-d2)
-            - S * np.exp((b - r) * T) * norm.cdf(-d1)
-            + S
-            * np.exp(-r * T)
-            * (s2 / (2.0 * b))
-            * (
-                (S / K) ** (-2.0 * b / s2) * norm.cdf(-d1 + 2.0 * b * np.sqrt(T) / sigma)
-                - np.exp(b * T) * norm.cdf(-d1)
-            )
+        reflected = (S / X) ** (-2.0 * b / sigma**2) * norm.cdf(
+            sign * (d1 - 2.0 * b * np.sqrt(T) / sigma)
         )
+        grown = np.exp(b * T) * norm.cdf(sign * d1)
+        extra = sign * S * df * sigma**2 / (2.0 * b) * (grown - reflected)
 
-    return float(price)
+    return float(df * in_the_money + vanilla + extra)
 
 
 def lookback_floating_analytic(
@@ -698,49 +710,22 @@ def lookback_floating_analytic(
     q: float = 0.0,
     option_type: str = "call",
 ) -> float:
-    """Analytic floating-strike lookback option price.
+    """Analytic floating-strike lookback option price (Goldman-Sosin-Gatto 1979).
 
-    At inception S_min = S_max = S.
+    The call pays S_T - S_min and the put pays S_max - S_T. At inception
+    S_min = S_max = S.
 
     Returns
     -------
     float
         Option price.
     """
-    from scipy.stats import norm
-
-    b = r - q
-    s2 = sigma**2
-    sqT = sigma * np.sqrt(T)
-    a1 = (b + 0.5 * s2) * T / sqT
-    a2 = a1 - sqT
-
-    if option_type == "call":
-        if abs(b) < 1e-12:
-            price = S * sqT * (2.0 * norm.pdf(a1) + a1 * (2.0 * norm.cdf(a1) - 1.0))
-        else:
-            price = (
-                S * np.exp((b - r) * T) * norm.cdf(a1)
-                - S * np.exp(-r * T) * norm.cdf(a2)
-                + S
-                * np.exp(-r * T)
-                * (s2 / (2.0 * b))
-                * (np.exp(b * T) * norm.cdf(a1) - norm.cdf(a2))
-            )
-    else:
-        if abs(b) < 1e-12:
-            price = S * sqT * (2.0 * norm.pdf(a1) - a1 * (2.0 * norm.cdf(a1) - 1.0))
-        else:
-            price = (
-                -S * np.exp((b - r) * T) * norm.cdf(-a1)
-                + S * np.exp(-r * T) * norm.cdf(-a2)
-                + S
-                * np.exp(-r * T)
-                * (s2 / (2.0 * b))
-                * (-np.exp(b * T) * norm.cdf(-a1) + norm.cdf(-a2))
-            )
-
-    return float(max(price, 0.0))
+    # S_T - S_min = (S - S_min) + S_T - S, and the first part is a fixed-strike put
+    # struck at S. The put works the same way with a fixed-strike call.
+    other = "put" if option_type == "call" else "call"
+    sign = 1.0 if option_type == "call" else -1.0
+    forward_part = S * np.exp(-q * T) - S * np.exp(-r * T)
+    return float(lookback_fixed_analytic(S, S, T, r, sigma, q, other) + sign * forward_part)
 
 
 def lookback_price_mc(
