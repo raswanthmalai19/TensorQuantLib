@@ -6,6 +6,10 @@ on:
       - main
   workflow_dispatch:
 
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
@@ -48,15 +52,17 @@ jobs:
           cp -r ../docs/_build/html/* .
           touch .nojekyll
 
+      # gh-pages only holds the built site, so it is kept as a single commit.
       - name: Commit and push to gh-pages
         run: |
           cd gh-pages-dir
-          git config user.name "GitHub Actions"
-          git config user.email "actions@github.com"
+          git config user.name "RASWANTHKRISHNA M"
+          git config user.email "147050928+raswanthmalai19@users.noreply.github.com"
           git add -A
           if git diff --cached --quiet; then
             echo "No changes to deploy"
           else
-            git commit -m "Deploy documentation updates from main"
-            git push origin gh-pages
+            git checkout --orphan site
+            git commit -m "Build the documentation from main"
+            git push --force origin site:gh-pages
           fi
