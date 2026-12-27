@@ -44,9 +44,10 @@ def vasicek_bond_price(
     float
         Bond price P(0, T).
     """
-    if abs(kappa) < 1e-12:
-        # No mean reversion: simple exponential
-        return float(np.exp(-r0 * T))
+    if abs(kappa) < 1e-6:
+        # Almost no mean reversion: the formula below divides by kappa**2, so use
+        # its expansion around kappa = 0
+        return float(np.exp(-r0 * T - 0.5 * kappa * (theta - r0) * T**2 + sigma**2 * T**3 / 6.0))
 
     B = (1.0 - np.exp(-kappa * T)) / kappa
     A = np.exp((theta - sigma**2 / (2.0 * kappa**2)) * (B - T) - sigma**2 / (4.0 * kappa) * B**2)
@@ -105,8 +106,11 @@ def vasicek_option_price(
     """
     from scipy.stats import norm
 
-    B_s = (1.0 - np.exp(-kappa * (T_bond - T_option))) / kappa
-    sigma_p = sigma * B_s * np.sqrt((1.0 - np.exp(-2.0 * kappa * T_option)) / (2.0 * kappa))
+    if abs(kappa) < 1e-6:
+        sigma_p = sigma * (T_bond - T_option) * np.sqrt(T_option)
+    else:
+        B_s = (1.0 - np.exp(-kappa * (T_bond - T_option))) / kappa
+        sigma_p = sigma * B_s * np.sqrt((1.0 - np.exp(-2.0 * kappa * T_option)) / (2.0 * kappa))
 
     P_T = vasicek_bond_price(r0, kappa, theta, sigma, T_bond)
     P_s = vasicek_bond_price(r0, kappa, theta, sigma, T_option)

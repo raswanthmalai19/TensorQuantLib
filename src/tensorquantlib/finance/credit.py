@@ -133,8 +133,8 @@ def cds_spread(
     float
         Par CDS spread (annualised).
     """
-    n_periods = int(T * n_premium_dates)
-    dt = T / n_periods if n_periods > 0 else T
+    n_periods = max(int(T * n_premium_dates), 1)
+    dt = T / n_periods
 
     risky_annuity = 0.0
     protection_leg = 0.0
@@ -188,8 +188,8 @@ def cds_price(
     float
         MTM value of the CDS position for the protection buyer.
     """
-    n_periods = int(T * n_premium_dates)
-    dt = T / n_periods if n_periods > 0 else T
+    n_periods = max(int(T * n_premium_dates), 1)
+    dt = T / n_periods
 
     risky_annuity = 0.0
     protection_leg = 0.0

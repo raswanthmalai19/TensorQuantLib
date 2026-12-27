@@ -55,7 +55,7 @@ def american_option_lsm(
         sigma: Volatility (constant).
         q: Continuous dividend yield (default 0).
         option_type: 'put' or 'call'.
-        n_paths: Number of Monte Carlo paths (default 100k).
+        n_paths: Number of Monte Carlo paths, rounded down to an even number (default 100k).
         n_steps: Number of exercise dates (default 252 = daily).
         basis_degree: Degree of Laguerre polynomial basis (default 3).
         seed: Random seed for reproducibility.
@@ -74,7 +74,8 @@ def american_option_lsm(
     discount = np.exp(-r * dt)
 
     # Simulate all paths using antithetic variates for variance reduction
-    half_paths = n_paths // 2
+    half_paths = max(n_paths // 2, 2)
+    n_paths = 2 * half_paths
     z = rng.standard_normal((n_steps, half_paths))
     z = np.concatenate([z, -z], axis=1)  # antithetic
 
@@ -133,8 +134,15 @@ def american_option_lsm(
     # Discount back one more step
     cash_flows = cash_flows * discount
 
-    price = float(np.mean(cash_flows))
-    stderr = float(np.std(cash_flows) / np.sqrt(n_paths))
+    # The two halves are antithetic, so only the average of each pair is independent
+    pairs = 0.5 * (cash_flows[:half_paths] + cash_flows[half_paths:])
+    price = float(np.mean(pairs))
+    stderr = float(np.std(pairs, ddof=1) / np.sqrt(half_paths))
+
+    # The holder can also exercise today
+    exercise_now = float(payoffs[0, 0])
+    if exercise_now > price:
+        price, stderr = exercise_now, 0.0
 
     if return_stderr:
         return price, stderr

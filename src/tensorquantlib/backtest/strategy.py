@@ -147,7 +147,7 @@ class GammaScalpingStrategy(Strategy):
     """Gamma scalping: delta-hedge a long straddle and harvest realized volatility.
 
     The strategy holds a synthetic long straddle (long gamma) and
-    continuously delta-hedges to remain directionally neutral.  It
+    holds minus its delta in the underlying to stay directionally neutral.  It
     profits when *realized* volatility exceeds the *implied* volatility
     embedded in the initial option price.
 
@@ -255,7 +255,7 @@ class GammaScalpingStrategy(Strategy):
         self._greeks_history["theta"].append(theta)
         self._greeks_history["theoretical_gamma_pnl"].append(theoretical_gamma_pnl)
         self._greeks_history["theoretical_theta_pnl"].append(theoretical_theta_pnl)
-        return delta
+        return -delta
 
 
 class DeltaGammaHedgeStrategy(Strategy):

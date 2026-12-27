@@ -337,7 +337,7 @@ class PortfolioRisk:
 
     def max_drawdown(self) -> float:
         """Maximum drawdown from cumulative return series."""
-        cum = np.cumprod(1.0 + self.returns)
+        cum = np.cumprod(np.concatenate([[1.0], 1.0 + np.asarray(self.returns)]))
         peak = np.maximum.accumulate(cum)
         dd = (cum - peak) / peak
         return float(np.min(dd))

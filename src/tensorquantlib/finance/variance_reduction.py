@@ -5,14 +5,15 @@ This module provides drop-in variance-reduced Monte Carlo pricers
 that remain compatible with the rest of TensorQuantLib.
 
 Techniques:
-    - Antithetic variates         (halves variance for symmetric payoffs)
+    - Antithetic variates         (pairs every path with its mirror image)
     - Control variates            (using geometric average as control for arithmetic Asian)
     - Quasi-Monte Carlo (Sobol)   (faster convergence with low-discrepancy sequences)
     - Importance sampling         (shift drift to reduce rare-event variance)
     - Stratified sampling         (Gaussian stratification via quantile transform)
 
-Each function mirrors the signature of the standard Monte Carlo pricers
-but adds a ``method`` or ``technique`` argument.
+Each function takes the same arguments as the standard Monte Carlo pricers.
+The standard errors measure the spread of the estimate itself, so they show
+how much a technique really helps.
 
 References:
     Glasserman, P. (2003). Monte Carlo Methods in Financial Engineering. Springer.
@@ -48,12 +49,13 @@ def bs_price_antithetic(
 ) -> Union[float, tuple[float, float]]:
     """European option price via MC with antithetic variates.
 
-    For a standard GBM payoff, using the paired (z, -z) construction reduces
-    variance by roughly 50% compared to crude Monte Carlo.
+    Every draw z is used together with -z. When the payoff moves one way in z,
+    as a call or a put does, the errors of the two partly cancel. The gain is
+    largest in the money and small far out of it.
 
     Args:
         S, K, T, r, sigma, q, option_type: Standard Black-Scholes parameters.
-        n_paths: Total number of paths (must be even; half are antithetic).
+        n_paths: Total number of paths, rounded down to an even number.
         seed: Random seed.
         return_stderr: If True, return (price, stderr).
 
@@ -65,7 +67,7 @@ def bs_price_antithetic(
         >>> 9.0 < p < 12.0
         True
     """
-    half = n_paths // 2
+    half = max(n_paths // 2, 2)
     rng = np.random.default_rng(seed)
     z = rng.standard_normal(half)
     z_full = np.concatenate([z, -z])
@@ -77,8 +79,10 @@ def bs_price_antithetic(
         payoffs = np.maximum(K - S_T, 0.0)
 
     discount = np.exp(-r * T)
-    price = discount * float(np.mean(payoffs))
-    stderr = discount * float(np.std(payoffs) / np.sqrt(n_paths))
+    # z and -z are not independent, so the error comes from the average of each pair
+    pairs = 0.5 * (payoffs[:half] + payoffs[half:])
+    price = discount * float(np.mean(pairs))
+    stderr = discount * float(np.std(pairs, ddof=1) / np.sqrt(half))
 
     return (price, stderr) if return_stderr else price
 
@@ -104,9 +108,8 @@ def asian_price_cv(
 ) -> Union[float, tuple[float, float]]:
     """Asian arithmetic-average option with geometric control variate.
 
-    Uses the closed-form geometric Asian price (Kemna & Vorst 1990) as a
-    control variate, exploiting the high correlation between arithmetic
-    and geometric averages to dramatically reduce estimator variance.
+    The geometric average over the same dates has a closed-form price and moves
+    almost exactly with the arithmetic one, so it removes most of the noise.
 
     Args:
         S, K, T, r, sigma, q, option_type: Option parameters.
@@ -143,7 +146,8 @@ def asian_price_cv(
         geo_payoffs = np.maximum(K - geo_avg, 0.0)
 
     discount = np.exp(-r * T)
-    geo_price_analytic = asian_geometric_price(S, K, T, r, sigma, q, option_type)
+    # The control has to be averaged on the same dates as the simulation
+    geo_price_analytic = asian_geometric_price(S, K, T, r, sigma, q, option_type, n_steps=n_steps)
 
     # Optimal control variate coefficient: cov(arith, geo) / var(geo)
     cov_matrix = np.cov(arith_payoffs, geo_payoffs)
@@ -180,10 +184,12 @@ def bs_price_qmc(
 ) -> Union[float, tuple[float, float]]:
     """European option price via Quasi-Monte Carlo (1-D Sobol sequence).
 
-    Low-discrepancy sequences converge at O(1/N) vs O(1/sqrt(N)) for
-    pseudo-random MC, giving ~10-100x better accuracy for the same N.
+    Low-discrepancy sequences converge at close to O(1/N), against
+    O(1/sqrt(N)) for pseudo-random numbers.
 
-    Requires scipy >= 1.7 for qmc.Sobol.
+    The points of one sequence are not independent, so their spread says nothing
+    about the error. The standard error is the spread of the price over 16
+    independent scrambles instead.
 
     Args:
         S, K, T, r, sigma, q, option_type: Black-Scholes parameters.
@@ -200,21 +206,25 @@ def bs_price_qmc(
         >>> 9.0 < p < 12.0
         True
     """
-    sampler = qmc.Sobol(d=1, scramble=scramble, seed=seed)
-    u = sampler.random(n_paths).flatten()
-    z = norm.ppf(np.clip(u, 1e-10, 1 - 1e-10))
 
-    S_T = S * np.exp((r - q - 0.5 * sigma**2) * T + sigma * np.sqrt(T) * z)
-    if option_type == "call":
-        payoffs = np.maximum(S_T - K, 0.0)
-    else:
-        payoffs = np.maximum(K - S_T, 0.0)
+    def _price(scrambled: bool, scramble_seed: int | None) -> float:
+        sampler = qmc.Sobol(d=1, scramble=scrambled, seed=scramble_seed)
+        u = sampler.random(n_paths).flatten()
+        z = norm.ppf(np.clip(u, 1e-10, 1 - 1e-10))
+        S_T = S * np.exp((r - q - 0.5 * sigma**2) * T + sigma * np.sqrt(T) * z)
+        if option_type == "call":
+            payoffs = np.maximum(S_T - K, 0.0)
+        else:
+            payoffs = np.maximum(K - S_T, 0.0)
+        return float(np.exp(-r * T) * np.mean(payoffs))
 
-    discount = np.exp(-r * T)
-    price = discount * float(np.mean(payoffs))
-    stderr = discount * float(np.std(payoffs) / np.sqrt(n_paths))
+    price = _price(scramble, seed)
+    if not return_stderr:
+        return price
 
-    return (price, stderr) if return_stderr else price
+    seeds = np.random.SeedSequence(seed).generate_state(16)
+    stderr = float(np.std([_price(True, int(s)) for s in seeds], ddof=1))
+    return price, stderr
 
 
 # ------------------------------------------------------------------ #
@@ -241,7 +251,8 @@ def bs_price_importance(
     the option pays off. Particularly effective for deep OTM options
     where crude MC needs huge N.
 
-    The optimal drift shift is: mu* = log(K/S) / (sigma * sqrt(T)) - sigma * sqrt(T) / 2
+    The shift puts the median of S_T at the strike:
+    mu* = (log(K/S) - (r - q - sigma^2/2) * T) / (sigma * sqrt(T))
 
     Args:
         S, K, T, r, sigma, q, option_type: Standard parameters.
@@ -262,14 +273,11 @@ def bs_price_importance(
     sqrt_T = np.sqrt(T)
     drift = (r - q - 0.5 * sigma**2) * T
 
-    # Optimal IS shift: move the Brownian motion so that S_T = K on average.
+    # Move the Brownian motion so that the median of S_T is K, for calls and puts alike.
     # Under the shifted measure Q̃, we draw  W̃ ~ N(mu_star, 1)  ↔  draw z~N(0,1),
     # set W̃ = z + mu_star.  Then S_T = S * exp(drift + sigma*sqrt_T*(z+mu_star)).
     # Radon-Nikodym derivative dP/dQ̃ = exp(-mu_star*z - 0.5*mu_star^2).
-    if option_type == "call":
-        mu_star = (np.log(K / S) - drift) / (sigma * sqrt_T)
-    else:
-        mu_star = -(np.log(K / S) - drift) / (sigma * sqrt_T)
+    mu_star = (np.log(K / S) - drift) / (sigma * sqrt_T)
 
     z = rng.standard_normal(n_paths)  # z ~ N(0,1) under Q̃
     W_tilde = z + mu_star  # shifted Brownian increment
@@ -312,13 +320,13 @@ def bs_price_stratified(
 ) -> Union[float, tuple[float, float]]:
     """European option price via stratified sampling over the unit interval.
 
-    Divides [0,1] into n_strata equal strata and draws one uniform sample
-    from each, then maps via the quantile function. This reduces variance
-    by eliminating within-stratum variability.
+    Divides [0,1] into n_strata equal strata, draws the same number of uniform
+    samples from each and maps them through the normal quantile function. This
+    removes the variance between strata and leaves only the part inside them.
 
     Args:
         S, K, T, r, sigma, q, option_type: Parameters.
-        n_paths: Total paths (rounded to nearest multiple of n_strata).
+        n_paths: Total paths, rounded down to a multiple of n_strata (at least 2 in each).
         n_strata: Number of strata.
         seed: Random seed.
         return_stderr: Return (price, stderr).
@@ -332,8 +340,7 @@ def bs_price_stratified(
         True
     """
     rng = np.random.default_rng(seed)
-    paths_per_stratum = max(1, n_paths // n_strata)
-    total = paths_per_stratum * n_strata
+    paths_per_stratum = max(2, n_paths // n_strata)
 
     # Stratified uniform samples
     strata_bounds = np.linspace(0.0, 1.0, n_strata + 1)
@@ -350,7 +357,9 @@ def bs_price_stratified(
 
     discount = np.exp(-r * T)
     price = discount * float(np.mean(payoffs))
-    stderr = discount * float(np.std(payoffs) / np.sqrt(total))
+    # Only the variance inside each stratum is left
+    within = payoffs.reshape(n_strata, paths_per_stratum).var(axis=1, ddof=1)
+    stderr = discount * float(np.sqrt(np.sum(within) / paths_per_stratum) / n_strata)
 
     return (price, stderr) if return_stderr else price
 

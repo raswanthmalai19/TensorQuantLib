@@ -413,7 +413,7 @@ class TestHestonToBlackScholesLimit:
     reduces to constant-volatility Black-Scholes.
 
     We test this limit to confirm the Heston implementation is consistent
-    with BS at low vol-of-vol.  Tolerance: 5e-3 (5 price units per 1000).
+    with BS at low vol-of-vol.  Tolerance: 1e-3.
     """
 
     @pytest.mark.parametrize(
@@ -437,10 +437,7 @@ class TestHestonToBlackScholesLimit:
         h_price = heston_price(S, K, T, r, params, option_type="call")
         bs_ref = bs_price_numpy(S, K, T, r, sigma, option_type="call")
         err = abs(h_price - bs_ref)
-        # Tolerance is 0.3 (price units), the Heston characteristic-function
-        # integration has convergence error near the xi→0 limit but should
-        # give prices in the same order of magnitude as BS.
-        assert err < 0.30, (
+        assert err < 1e-3, (
             f"Heston→BS: S={S},K={K},T={T},σ={sigma}: "
             f"heston={h_price:.6f}, bs={bs_ref:.6f}, err={err:.2e}"
         )
@@ -538,17 +535,17 @@ class TestVasicekBondProperties:
     Structural properties that the Vasicek bond price must satisfy.
     """
 
-    def test_kappa_zero_returns_flat_discount(self):
+    @pytest.mark.parametrize("sigma", [0.0, 0.1])
+    def test_no_mean_reversion(self, sigma):
         """
-        When kappa=0 (no mean reversion), the source code returns exp(-r0·T)
-        directly.  This is the correct limit of the Vasicek formula as κ → 0
-        (static short rate = r0 for all t).
+        With kappa=0 the rate is r0 + sigma·W, so its integral over [0, T] is normal
+        with mean r0·T and variance sigma²·T³/3, and P = exp(-r0·T + sigma²·T³/6).
         """
         from tensorquantlib import vasicek_bond_price
 
         r0, T = 0.05, 3.0
-        price = vasicek_bond_price(r0=r0, kappa=0.0, theta=0.05, sigma=0.1, T=T)
-        expected = np.exp(-r0 * T)
+        price = vasicek_bond_price(r0=r0, kappa=0.0, theta=0.05, sigma=sigma, T=T)
+        expected = np.exp(-r0 * T + sigma**2 * T**3 / 6)
         assert abs(price - expected) < 1e-14, (
             f"kappa=0 case: got {price:.10f}, expected {expected:.10f}"
         )
