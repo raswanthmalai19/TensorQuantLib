@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+
+<html lang="en" data-content_root="../../../">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>tensorquantlib.tt.decompose &#8212; TensorQuantLib 0.3.1 documentation</title>
+    <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=5ecbeea2" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/basic.css?v=b08954a9" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/alabaster.css?v=f6a572b4" />
+    <script src="../../../_static/documentation_options.js?v=4621528c"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" />
+   
+  <link rel="stylesheet" href="../../../_static/custom.css" type="text/css" />
+  
+
+  
+  
+
+  </head><body>
+  <div class="document">
+    
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
+        <div class="sphinxsidebarwrapper">
+<h1 class="logo"><a href="../../../index.html">TensorQuantLib</a></h1>
+
+
+
+<p class="blurb">Options pricing with autodiff and tensor trains</p>
+
+
+
+
+<p>
+<iframe src="https://ghbtns.com/github-btn.html?user=raswanthmalai19&repo=TensorQuantLib&type=watch&count=true&size=large&v=2"
+  allowtransparency="true" frameborder="0" scrolling="0" width="200px" height="35px"></iframe>
+</p>
+
+
+
+
+
+
+<search id="searchbox" style="display: none" role="search">
+    <div class="searchformwrapper">
+    <form class="search" action="../../../search.html" method="get">
+      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Search"/>
+      <input type="submit" value="Go" />
+    </form>
+    </div>
+</search>
+<script>document.getElementById('searchbox').style.display = "block"</script><h3>Navigation</h3>
+<p class="caption" role="heading"><span class="caption-text">Contents</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../quickstart.html">Quickstart</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../performance.html">Performance</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api.html">API Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../theory.html">Theory &amp; Background</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../limitations.html">Limitations</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../changelog.html">Changelog</a></li>
+</ul>
+
+<div class="relations">
+<h3>Related Topics</h3>
+<ul>
+  <li><a href="../../../index.html">Documentation overview</a><ul>
+  <li><a href="../../index.html">Module code</a><ul>
+  </ul></li>
+  </ul></li>
+</ul>
+</div>
+
+
+
+
+
+
+
+
+        </div>
+      </div>
+      <div class="documentwrapper">
+        <div class="bodywrapper">
+          
+
+          <div class="body" role="main">
+            
+  <h1>Source code for tensorquantlib.tt.decompose</h1><div class="highlight"><pre>
+<span></span><span class="sd">"""</span>
+<span class="sd">Tensor-Train decomposition algorithms.</span>
+
+<span class="sd">Implements:</span>
+<span class="sd">    - tt_svd:   TT-SVD decomposition (Oseledets, 2011)</span>
+<span class="sd">    - tt_round: TT-rounding via orthogonalization + truncated SVD</span>
+<span class="sd">    - tt_cross: Black-box TT-Cross approximation (Oseledets &amp; Tyrtyshnikov, 2010)</span>
+<span class="sd">              Builds a TT decomposition without forming the full tensor,</span>
+<span class="sd">              making 6+ asset problems feasible.</span>
+<span class="sd">"""</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">scipy.linalg</span><span class="w"> </span><span class="kn">import</span> <span class="n">qr</span>
+
+
+<div class="viewcode-block" id="tt_svd">
+<a class="viewcode-back" href="../../../api.html#tensorquantlib.tt.decompose.tt_svd">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">tt_svd</span><span class="p">(</span>
+    <span class="n">tensor</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">eps</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1e-6</span><span class="p">,</span>
+    <span class="n">max_rank</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Tensor-Train SVD decomposition.</span>
+
+<span class="sd">    Decomposes a d-dimensional tensor A of shape (n1, n2, ..., nd) into</span>
+<span class="sd">    a list of TT-cores [G1, G2, ..., Gd] where</span>
+<span class="sd">    G_k has shape (r_{k-1}, n_k, r_k) and r_0 = r_d = 1.</span>
+
+<span class="sd">    The reconstruction satisfies</span>
+<span class="sd">    ``||A - A_TT||_F &lt;= eps * ||A||_F``.</span>
+
+<span class="sd">    Algorithm: Sequential left-to-right unfolding with truncated SVD.</span>
+<span class="sd">    Per-step truncation threshold: ``delta = eps * ||A||_F / sqrt(d-1)``.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        tensor: Input tensor, shape (n1, n2, ..., nd).</span>
+<span class="sd">        eps: Relative truncation tolerance.</span>
+<span class="sd">        max_rank: Maximum TT-rank (optional safety cap).</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        List of TT-cores. cores[k].shape = (r_{k-1}, n_k, r_k).</span>
+<span class="sd">    """</span>
+    <span class="n">d</span> <span class="o">=</span> <span class="n">tensor</span><span class="o">.</span><span class="n">ndim</span>
+    <span class="k">if</span> <span class="n">d</span> <span class="o">&lt;</span> <span class="mi">2</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Tensor must have at least 2 dimensions, got </span><span class="si">{</span><span class="n">d</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">eps</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"eps must be non-negative, got </span><span class="si">{</span><span class="n">eps</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">max_rank</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">max_rank</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"max_rank must be &gt;= 1, got </span><span class="si">{</span><span class="n">max_rank</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+    <span class="n">shape</span> <span class="o">=</span> <span class="n">tensor</span><span class="o">.</span><span class="n">shape</span>
+    <span class="n">norm_A</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">tensor</span><span class="p">)</span>
+
+    <span class="c1"># Handle zero tensor</span>
+    <span class="k">if</span> <span class="n">norm_A</span> <span class="o">&lt;</span> <span class="mf">1e-15</span><span class="p">:</span>
+        <span class="n">cores</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">d</span><span class="p">):</span>
+            <span class="n">cores</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="mi">1</span><span class="p">,</span> <span class="n">shape</span><span class="p">[</span><span class="n">k</span><span class="p">],</span> <span class="mi">1</span><span class="p">)))</span>
+        <span class="k">return</span> <span class="n">cores</span>
+
+    <span class="c1"># Per-step truncation threshold (guarantees total error &lt;= eps * ||A||_F)</span>
+    <span class="n">delta</span> <span class="o">=</span> <span class="n">eps</span> <span class="o">*</span> <span class="n">norm_A</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">d</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
+
+    <span class="n">cores</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">C</span> <span class="o">=</span> <span class="n">tensor</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+    <span class="n">r_prev</span> <span class="o">=</span> <span class="mi">1</span>
+
+    <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">d</span> <span class="o">-</span> <span class="mi">1</span><span class="p">):</span>
+        <span class="n">n_k</span> <span class="o">=</span> <span class="n">shape</span><span class="p">[</span><span class="n">k</span><span class="p">]</span>
+        <span class="c1"># Reshape C into 2D matrix: (r_prev * n_k) x (remaining dimensions)</span>
+        <span class="n">C</span> <span class="o">=</span> <span class="n">C</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">r_prev</span> <span class="o">*</span> <span class="n">n_k</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span>
+
+        <span class="c1"># Economy SVD</span>
+        <span class="n">U</span><span class="p">,</span> <span class="n">S</span><span class="p">,</span> <span class="n">Vt</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">svd</span><span class="p">(</span><span class="n">C</span><span class="p">,</span> <span class="n">full_matrices</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+
+        <span class="c1"># Rank selection: find smallest r_k such that</span>
+        <span class="c1"># sqrt(sum(S[r_k:]^2)) &lt;= delta</span>
+        <span class="c1"># Use reverse cumsum for numerical stability</span>
+        <span class="n">S_sq</span> <span class="o">=</span> <span class="n">S</span><span class="o">**</span><span class="mi">2</span>
+        <span class="n">tail_norms_sq</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">cumsum</span><span class="p">(</span><span class="n">S_sq</span><span class="p">[::</span><span class="o">-</span><span class="mi">1</span><span class="p">])[::</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>  <span class="c1"># tail_norms_sq[i] = sum(S[i:]^2)</span>
+
+        <span class="c1"># Find rank: smallest r such that tail_norms_sq[r] &lt;= delta^2</span>
+        <span class="c1"># tail_norms_sq has length len(S), and we want the smallest r &gt;= 1</span>
+        <span class="c1"># such that tail_norms_sq[r] &lt;= delta^2 (where tail_norms_sq[len(S)] = 0)</span>
+        <span class="n">delta_sq</span> <span class="o">=</span> <span class="n">delta</span><span class="o">**</span><span class="mi">2</span>
+        <span class="n">r_k</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">S</span><span class="p">)</span>  <span class="c1"># default: keep all</span>
+        <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">S</span><span class="p">)):</span>
+            <span class="k">if</span> <span class="n">tail_norms_sq</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">&lt;=</span> <span class="n">delta_sq</span><span class="p">:</span>
+                <span class="n">r_k</span> <span class="o">=</span> <span class="n">i</span>
+                <span class="k">break</span>
+
+        <span class="c1"># Apply max_rank cap</span>
+        <span class="k">if</span> <span class="n">max_rank</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">r_k</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">r_k</span><span class="p">,</span> <span class="n">max_rank</span><span class="p">)</span>
+
+        <span class="c1"># Ensure at least rank 1</span>
+        <span class="n">r_k</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">r_k</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+
+        <span class="c1"># Truncate</span>
+        <span class="n">U_trunc</span> <span class="o">=</span> <span class="n">U</span><span class="p">[:,</span> <span class="p">:</span><span class="n">r_k</span><span class="p">]</span>
+        <span class="n">S_trunc</span> <span class="o">=</span> <span class="n">S</span><span class="p">[:</span><span class="n">r_k</span><span class="p">]</span>
+        <span class="n">Vt_trunc</span> <span class="o">=</span> <span class="n">Vt</span><span class="p">[:</span><span class="n">r_k</span><span class="p">,</span> <span class="p">:]</span>
+
+        <span class="c1"># Store core: reshape U into (r_prev, n_k, r_k)</span>
+        <span class="n">cores</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">U_trunc</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">r_prev</span><span class="p">,</span> <span class="n">n_k</span><span class="p">,</span> <span class="n">r_k</span><span class="p">))</span>
+
+        <span class="c1"># Prepare next iteration: C = diag(S) @ Vt</span>
+        <span class="n">C</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">diag</span><span class="p">(</span><span class="n">S_trunc</span><span class="p">)</span> <span class="o">@</span> <span class="n">Vt_trunc</span>
+        <span class="n">r_prev</span> <span class="o">=</span> <span class="n">r_k</span>
+
+    <span class="c1"># Last core: reshape remaining matrix into (r_prev, n_d, 1)</span>
+    <span class="n">n_d</span> <span class="o">=</span> <span class="n">shape</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+    <span class="n">cores</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">C</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">r_prev</span><span class="p">,</span> <span class="n">n_d</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span>
+
+    <span class="k">return</span> <span class="n">cores</span></div>
+
+
+
+<div class="viewcode-block" id="tt_round">
+<a class="viewcode-back" href="../../../api.html#tensorquantlib.tt.decompose.tt_round">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">tt_round</span><span class="p">(</span>
+    <span class="n">cores</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span>
+    <span class="n">eps</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1e-6</span><span class="p">,</span>
+    <span class="n">max_rank</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Reduce TT-ranks via orthogonalization + truncated SVD sweep.</span>
+
+<span class="sd">    Two-pass algorithm:</span>
+<span class="sd">    1. Right-to-left QR sweep (right-orthogonalize)</span>
+<span class="sd">    2. Left-to-right SVD sweep with truncation</span>
+
+<span class="sd">    This is used after TT arithmetic (e.g., tt_add) which inflates ranks.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        cores: List of TT-cores.</span>
+<span class="sd">        eps: Relative truncation tolerance.</span>
+<span class="sd">        max_rank: Maximum allowed rank.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        New list of TT-cores with reduced ranks.</span>
+<span class="sd">    """</span>
+    <span class="n">d</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">cores</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">d</span> <span class="o">&lt;</span> <span class="mi">2</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">[</span><span class="n">c</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">cores</span><span class="p">]</span>
+
+    <span class="c1"># Work with copies</span>
+    <span class="n">cores</span> <span class="o">=</span> <span class="p">[</span><span class="n">c</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">cores</span><span class="p">]</span>
+
+    <span class="c1"># Compute norm for truncation threshold</span>
+    <span class="c1"># Reconstruct isn't feasible for large tensors, so estimate from cores</span>
+    <span class="c1"># We use the Frobenius norm through the TT structure</span>
+    <span class="c1"># For simplicity, do full reconstruction if small, otherwise use core norms</span>
+    <span class="n">norm_est</span> <span class="o">=</span> <span class="n">_tt_norm</span><span class="p">(</span><span class="n">cores</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">norm_est</span> <span class="o">&lt;</span> <span class="mf">1e-15</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">cores</span>
+
+    <span class="n">delta</span> <span class="o">=</span> <span class="n">eps</span> <span class="o">*</span> <span class="n">norm_est</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">d</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
+
+    <span class="c1"># ---- Pass 1: Right-to-left QR sweep ----</span>
+    <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">d</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">):</span>
+        <span class="n">r_left</span><span class="p">,</span> <span class="n">n_k</span><span class="p">,</span> <span class="n">r_right</span> <span class="o">=</span> <span class="n">cores</span><span class="p">[</span><span class="n">k</span><span class="p">]</span><span class="o">.</span><span class="n">shape</span>
+        <span class="c1"># Reshape core to (r_left, n_k * r_right) then transpose → (n_k * r_right, r_left)</span>
+        <span class="n">M</span> <span class="o">=</span> <span class="n">cores</span><span class="p">[</span><span class="n">k</span><span class="p">]</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">r_left</span><span class="p">,</span> <span class="n">n_k</span> <span class="o">*</span> <span class="n">r_right</span><span class="p">)</span><span class="o">.</span><span class="n">T</span>
+        <span class="n">Q</span><span class="p">,</span> <span class="n">R</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">qr</span><span class="p">(</span><span class="n">M</span><span class="p">)</span>
+        <span class="c1"># Q: (n_k * r_right, new_r), R: (new_r, r_left)</span>
+        <span class="n">new_r</span> <span class="o">=</span> <span class="n">Q</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+        <span class="n">cores</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">=</span> <span class="n">Q</span><span class="o">.</span><span class="n">T</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">new_r</span><span class="p">,</span> <span class="n">n_k</span><span class="p">,</span> <span class="n">r_right</span><span class="p">)</span>
+        <span class="c1"># Absorb R into the previous core: contract on right bond dimension</span>
+        <span class="n">r_left_prev</span><span class="p">,</span> <span class="n">n_prev</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">cores</span><span class="p">[</span><span class="n">k</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">shape</span>
+        <span class="c1"># cores[k-1]: (r_left_prev, n_prev, r_left), R: (new_r, r_left)</span>
+        <span class="c1"># new_core[k-1][i,j,l] = sum_m cores[k-1][i,j,m] * R[l,m]</span>
+        <span class="n">new_prev</span> <span class="o">=</span> <span class="n">cores</span><span class="p">[</span><span class="n">k</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">r_left_prev</span> <span class="o">*</span> <span class="n">n_prev</span><span class="p">,</span> <span class="n">r_left</span><span class="p">)</span> <span class="o">@</span> <span class="n">R</span><span class="o">.</span><span class="n">T</span>
+        <span class="n">cores</span><span class="p">[</span><span class="n">k</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span> <span class="o">=</span> <span class="n">new_prev</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">r_left_prev</span><span class="p">,</span> <span class="n">n_prev</span><span class="p">,</span> <span class="n">new_r</span><span class="p">)</span>
+
+    <span class="c1"># ---- Pass 2: Left-to-right SVD sweep with truncation ----</span>
+    <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">d</span> <span class="o">-</span> <span class="mi">1</span><span class="p">):</span>
+        <span class="n">r_left</span><span class="p">,</span> <span class="n">n_k</span><span class="p">,</span> <span class="n">r_right</span> <span class="o">=</span> <span class="n">cores</span><span class="p">[</span><span class="n">k</span><span class="p">]</span><span class="o">.</span><span class="n">shape</span>
+        <span class="n">M</span> <span class="o">=</span> <span class="n">cores</span><span class="p">[</span><span class="n">k</span><span class="p">]</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">r_left</span> <span class="o">*</span> <span class="n">n_k</span><span class="p">,</span> <span class="n">r_right</span><span class="p">)</span>
+
+        <span class="n">U</span><span class="p">,</span> <span class="n">S</span><span class="p">,</span> <span class="n">Vt</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">svd</span><span class="p">(</span><span class="n">M</span><span class="p">,</span> <span class="n">full_matrices</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+
+        <span class="c1"># Rank truncation</span>
+        <span class="n">S_sq</span> <span class="o">=</span> <span class="n">S</span><span class="o">**</span><span class="mi">2</span>
+        <span class="n">tail_norms_sq</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">cumsum</span><span class="p">(</span><span class="n">S_sq</span><span class="p">[::</span><span class="o">-</span><span class="mi">1</span><span class="p">])[::</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+        <span class="n">delta_sq</span> <span class="o">=</span> <span class="n">delta</span><span class="o">**</span><span class="mi">2</span>
+
+        <span class="n">r_new</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">S</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">S</span><span class="p">)):</span>
+            <span class="k">if</span> <span class="n">tail_norms_sq</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">&lt;=</span> <span class="n">delta_sq</span><span class="p">:</span>
+                <span class="n">r_new</span> <span class="o">=</span> <span class="n">i</span>
+                <span class="k">break</span>
+
+        <span class="k">if</span> <span class="n">max_rank</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">r_new</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">r_new</span><span class="p">,</span> <span class="n">max_rank</span><span class="p">)</span>
+        <span class="n">r_new</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">r_new</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+
+        <span class="n">U_trunc</span> <span class="o">=</span> <span class="n">U</span><span class="p">[:,</span> <span class="p">:</span><span class="n">r_new</span><span class="p">]</span>
+        <span class="n">S_trunc</span> <span class="o">=</span> <span class="n">S</span><span class="p">[:</span><span class="n">r_new</span><span class="p">]</span>
+        <span class="n">Vt_trunc</span> <span class="o">=</span> <span class="n">Vt</span><span class="p">[:</span><span class="n">r_new</span><span class="p">,</span> <span class="p">:]</span>
+
+        <span class="n">cores</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">=</span> <span class="n">U_trunc</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">r_left</span><span class="p">,</span> <span class="n">n_k</span><span class="p">,</span> <span class="n">r_new</span><span class="p">)</span>
+
+        <span class="c1"># Absorb S*Vt into next core</span>
+        <span class="n">SV</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">diag</span><span class="p">(</span><span class="n">S_trunc</span><span class="p">)</span> <span class="o">@</span> <span class="n">Vt_trunc</span>  <span class="c1"># (r_new, r_right)</span>
+        <span class="n">_r_left_next</span><span class="p">,</span> <span class="n">_n_next</span><span class="p">,</span> <span class="n">_r_right_next</span> <span class="o">=</span> <span class="n">cores</span><span class="p">[</span><span class="n">k</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">shape</span>
+        <span class="c1"># cores[k+1] was (r_right, n_next, r_right_next), multiply from left</span>
+        <span class="n">cores</span><span class="p">[</span><span class="n">k</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">einsum</span><span class="p">(</span><span class="s2">"ij,jkl-&gt;ikl"</span><span class="p">,</span> <span class="n">SV</span><span class="p">,</span> <span class="n">cores</span><span class="p">[</span><span class="n">k</span> <span class="o">+</span> <span class="mi">1</span><span class="p">])</span>
+
+    <span class="k">return</span> <span class="n">cores</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_tt_norm</span><span class="p">(</span><span class="n">cores</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Compute the Frobenius norm of a tensor in TT format.</span>
+
+<span class="sd">    Uses the transfer matrix approach: ||A||_F^2 = &lt;A, A&gt;_TT.</span>
+<span class="sd">    Complexity: O(d * n * r^4) where r is the max rank.</span>
+<span class="sd">    """</span>
+    <span class="n">d</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">cores</span><span class="p">)</span>
+    <span class="c1"># Initialize: contract first core with itself</span>
+    <span class="c1"># cores[0] shape: (1, n_0, r_0)</span>
+    <span class="n">G</span> <span class="o">=</span> <span class="n">cores</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="c1"># &lt;G, G&gt; along mode n_0: sum over n_0 of G[:, i, :] ⊗ G[:, i, :]</span>
+    <span class="c1"># Result shape: (r_0, r_0), but since r_left=1 for first core, it's (r_0, r_0)</span>
+    <span class="n">r_0</span> <span class="o">=</span> <span class="n">G</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span>
+    <span class="n">Z</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">r_0</span><span class="p">,</span> <span class="n">r_0</span><span class="p">))</span>
+    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">G</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]):</span>
+        <span class="n">Z</span> <span class="o">+=</span> <span class="n">G</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="n">i</span><span class="p">,</span> <span class="p">:]</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span> <span class="o">@</span> <span class="n">G</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="n">i</span><span class="p">,</span> <span class="p">:]</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span>
+
+    <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">d</span><span class="p">):</span>
+        <span class="n">G</span> <span class="o">=</span> <span class="n">cores</span><span class="p">[</span><span class="n">k</span><span class="p">]</span>
+        <span class="n">_r_left</span><span class="p">,</span> <span class="n">n_k</span><span class="p">,</span> <span class="n">r_right</span> <span class="o">=</span> <span class="n">G</span><span class="o">.</span><span class="n">shape</span>
+        <span class="n">Z_new</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">r_right</span><span class="p">,</span> <span class="n">r_right</span><span class="p">))</span>
+        <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n_k</span><span class="p">):</span>
+            <span class="c1"># G[:, i, :] is (r_left, r_right)</span>
+            <span class="n">slice_k</span> <span class="o">=</span> <span class="n">G</span><span class="p">[:,</span> <span class="n">i</span><span class="p">,</span> <span class="p">:]</span>  <span class="c1"># (r_left, r_right)</span>
+            <span class="c1"># Z is (r_left, r_left) from previous step</span>
+            <span class="c1"># Contribution: slice_k^T @ Z @ slice_k → (r_right, r_right)</span>
+            <span class="n">Z_new</span> <span class="o">+=</span> <span class="n">slice_k</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">Z</span> <span class="o">@</span> <span class="n">slice_k</span>
+        <span class="n">Z</span> <span class="o">=</span> <span class="n">Z_new</span>
+
+    <span class="c1"># Z is now (1, 1): the squared norm</span>
+    <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">Z</span><span class="o">.</span><span class="n">item</span><span class="p">())))</span>
+
+
+<span class="c1"># ======================================================================</span>
+<span class="c1"># TT-Cross (black-box approximation: no full tensor needed)</span>
+<span class="c1"># ======================================================================</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_maxvol_rows</span><span class="p">(</span><span class="n">A</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Pick r rows of the n × r matrix A whose determinant is close to the largest.</span>
+
+<span class="sd">    Starts from the pivots of a QR factorisation, then swaps in any row that would</span>
+<span class="sd">    make the determinant grow.</span>
+<span class="sd">    """</span>
+    <span class="n">r</span> <span class="o">=</span> <span class="n">A</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+    <span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">pivots</span> <span class="o">=</span> <span class="n">qr</span><span class="p">(</span><span class="n">A</span><span class="o">.</span><span class="n">T</span><span class="p">,</span> <span class="n">pivoting</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="s2">"economic"</span><span class="p">)</span>
+    <span class="n">rows</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">pivots</span><span class="p">[:</span><span class="n">r</span><span class="p">])</span>
+
+    <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">100</span><span class="p">):</span>
+        <span class="c1"># Row i of B says how to build row i of A from the chosen rows</span>
+        <span class="n">B</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="n">A</span><span class="p">[</span><span class="n">rows</span><span class="p">]</span><span class="o">.</span><span class="n">T</span><span class="p">,</span> <span class="n">A</span><span class="o">.</span><span class="n">T</span><span class="p">)</span><span class="o">.</span><span class="n">T</span>
+        <span class="n">i</span><span class="p">,</span> <span class="n">j</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">unravel_index</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">argmax</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">B</span><span class="p">))),</span> <span class="n">B</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">abs</span><span class="p">(</span><span class="n">B</span><span class="p">[</span><span class="n">i</span><span class="p">,</span> <span class="n">j</span><span class="p">])</span> <span class="o">&lt;=</span> <span class="mf">1.01</span><span class="p">:</span>
+            <span class="k">break</span>
+        <span class="n">rows</span><span class="p">[</span><span class="n">j</span><span class="p">]</span> <span class="o">=</span> <span class="n">i</span>
+    <span class="k">return</span> <span class="n">rows</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_interpolate_rows</span><span class="p">(</span><span class="n">C</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">tol</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">max_rank</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Write C as M @ C[rows], up to a relative error of about tol.</span>
+
+<span class="sd">    Returns the chosen rows and M, which is the identity on those rows.</span>
+<span class="sd">    """</span>
+    <span class="n">U</span><span class="p">,</span> <span class="n">s</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">svd</span><span class="p">(</span><span class="n">C</span><span class="p">,</span> <span class="n">full_matrices</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="n">left_out</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">cumsum</span><span class="p">(</span><span class="n">s</span><span class="p">[::</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)[::</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>  <span class="c1"># left_out[r]: what rank r misses</span>
+    <span class="n">rank</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">left_out</span> <span class="o">&gt;</span> <span class="n">tol</span> <span class="o">*</span> <span class="n">left_out</span><span class="p">[</span><span class="mi">0</span><span class="p">])),</span> <span class="mi">1</span><span class="p">),</span> <span class="n">max_rank</span><span class="p">)</span>
+    <span class="n">U</span> <span class="o">=</span> <span class="n">U</span><span class="p">[:,</span> <span class="p">:</span><span class="n">rank</span><span class="p">]</span>
+    <span class="n">rows</span> <span class="o">=</span> <span class="n">_maxvol_rows</span><span class="p">(</span><span class="n">U</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">rows</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="n">U</span><span class="p">[</span><span class="n">rows</span><span class="p">]</span><span class="o">.</span><span class="n">T</span><span class="p">,</span> <span class="n">U</span><span class="o">.</span><span class="n">T</span><span class="p">)</span><span class="o">.</span><span class="n">T</span>
+
+
+<div class="viewcode-block" id="tt_cross">
+<a class="viewcode-back" href="../../../api.html#tensorquantlib.tt.decompose.tt_cross">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">tt_cross</span><span class="p">(</span>
+    <span class="n">fn</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">float</span><span class="p">],</span>
+    <span class="n">shape</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span>
+    <span class="n">eps</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1e-4</span><span class="p">,</span>
+    <span class="n">max_rank</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">20</span><span class="p">,</span>
+    <span class="n">n_sweeps</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">8</span><span class="p">,</span>
+    <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">42</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Build a tensor train from a function, without forming the full tensor.</span>
+
+<span class="sd">    This is TT-cross (Oseledets &amp; Tyrtyshnikov, 2010). It asks for O(d · r² · n)</span>
+<span class="sd">    entries per sweep instead of the O(n^d) that TT-SVD needs, which is what makes</span>
+<span class="sd">    6 or more dimensions possible.</span>
+
+<span class="sd">    Algorithm</span>
+<span class="sd">    ---------</span>
+<span class="sd">    1. Start from a few random index sets for the modes to the right of each core.</span>
+<span class="sd">    2. Sweep left to right. At each core, evaluate ``fn`` on every combination of</span>
+<span class="sd">       the left indices, the core's own index and the right indices, and keep the</span>
+<span class="sd">       rows that the others can be interpolated from (maxvol). The interpolation</span>
+<span class="sd">       matrix is the core.</span>
+<span class="sd">    3. Compare the result with ``fn`` at random points, and stop once the relative</span>
+<span class="sd">       error is below ``eps``.</span>
+<span class="sd">    4. Otherwise sweep back to improve the right index sets, add a few random ones</span>
+<span class="sd">       so that the ranks can grow, and go on with step 2.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    fn : callable</span>
+<span class="sd">        Function accepting ``d`` integer arguments (grid indices)</span>
+<span class="sd">        and returning a float::</span>
+
+<span class="sd">            fn(i_0, i_1, ..., i_{d-1}) -&gt; float</span>
+
+<span class="sd">        Every entry is asked for once and then remembered.</span>
+<span class="sd">    shape : tuple of int</span>
+<span class="sd">        Mode sizes ``(n_0, n_1, ..., n_{d-1})``.  These are *index* sizes.</span>
+<span class="sd">        To convert continuous axes to indices, wrap ``fn`` accordingly.</span>
+<span class="sd">    eps : float</span>
+<span class="sd">        Target relative error, measured at 200 random points. It is an estimate and</span>
+<span class="sd">        not a guarantee, and it isn't reached if ``max_rank`` or ``n_sweeps`` is</span>
+<span class="sd">        too small.</span>
+<span class="sd">    max_rank : int</span>
+<span class="sd">        Hard upper bound on TT-ranks.</span>
+<span class="sd">    n_sweeps : int</span>
+<span class="sd">        Largest number of left-to-right sweeps.</span>
+<span class="sd">    seed : int</span>
+<span class="sd">        Random seed for the first index sets and the test points.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    list of np.ndarray</span>
+<span class="sd">        TT-cores[k].shape = ``(r_{k-1}, n_k, r_k)`` with</span>
+<span class="sd">        ``r_0 = r_d = 1``.</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    Compress a 6-asset basket payoff without forming the 15^6 grid::</span>
+
+<span class="sd">        import numpy as np</span>
+<span class="sd">        from tensorquantlib.tt.decompose import tt_cross</span>
+
+<span class="sd">        # price_lookup(i0, i1, i2, i3, i4, i5) prices the basket at the i-th</span>
+<span class="sd">        # point on each asset's price axis.</span>
+<span class="sd">        axes = [np.linspace(80, 120, 15)] * 6</span>
+<span class="sd">        def price_lookup(*indices):</span>
+<span class="sd">            spots = [axes[k][i] for k, i in enumerate(indices)]</span>
+<span class="sd">            return basket_price(spots, ...)   # your own pricer</span>
+
+<span class="sd">        cores = tt_cross(price_lookup, shape=(15,)*6, max_rank=15, n_sweeps=6)</span>
+
+<span class="sd">    Notes</span>
+<span class="sd">    -----</span>
+<span class="sd">    After calling ``tt_cross``, wrap the result in a ``TTSurrogate``::</span>
+
+<span class="sd">        from tensorquantlib.tt.surrogate import TTSurrogate</span>
+<span class="sd">        surr = TTSurrogate(cores=cores, axes=axes, eps=eps)</span>
+
+<span class="sd">    The function has to be smooth. A simulated price carries noise that no low rank</span>
+<span class="sd">    can follow, so fix the seed inside ``fn`` or use many paths.</span>
+<span class="sd">    """</span>
+    <span class="n">d</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">shape</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">d</span> <span class="o">&lt;</span> <span class="mi">2</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"TT-Cross requires at least 2 dimensions, got </span><span class="si">{</span><span class="n">d</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">eps</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"eps must be non-negative, got </span><span class="si">{</span><span class="n">eps</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">max_rank</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"max_rank must be &gt;= 1, got </span><span class="si">{</span><span class="n">max_rank</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+    <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
+    <span class="n">known</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">evaluate</span><span class="p">(</span><span class="n">rows</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""fn at each row of indices."""</span>
+        <span class="n">values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">rows</span><span class="p">))</span>
+        <span class="k">for</span> <span class="n">m</span><span class="p">,</span> <span class="n">key</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="nb">tuple</span><span class="p">,</span> <span class="n">rows</span><span class="o">.</span><span class="n">tolist</span><span class="p">())):</span>
+            <span class="k">if</span> <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">known</span><span class="p">:</span>
+                <span class="n">known</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">fn</span><span class="p">(</span><span class="o">*</span><span class="n">key</span><span class="p">))</span>
+            <span class="n">values</span><span class="p">[</span><span class="n">m</span><span class="p">]</span> <span class="o">=</span> <span class="n">known</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
+        <span class="k">return</span> <span class="n">values</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">random_indices</span><span class="p">(</span><span class="n">count</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">first</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Random indices for the modes from ``first`` to the last one."""</span>
+        <span class="n">columns</span> <span class="o">=</span> <span class="p">[</span><span class="n">rng</span><span class="o">.</span><span class="n">integers</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">n</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="n">count</span><span class="p">)</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">shape</span><span class="p">[</span><span class="n">first</span><span class="p">:]]</span>
+        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">stack</span><span class="p">(</span><span class="n">columns</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span> <span class="k">if</span> <span class="n">columns</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">int</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">block</span><span class="p">(</span><span class="n">k</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""fn on left[k] × every index of mode k × right[k]."""</span>
+        <span class="n">r_l</span><span class="p">,</span> <span class="n">n_k</span><span class="p">,</span> <span class="n">r_r</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">left</span><span class="p">[</span><span class="n">k</span><span class="p">]),</span> <span class="n">shape</span><span class="p">[</span><span class="n">k</span><span class="p">],</span> <span class="nb">len</span><span class="p">(</span><span class="n">right</span><span class="p">[</span><span class="n">k</span><span class="p">])</span>
+        <span class="n">il</span><span class="p">,</span> <span class="n">ik</span><span class="p">,</span> <span class="n">ir</span> <span class="o">=</span> <span class="p">(</span><span class="n">g</span><span class="o">.</span><span class="n">ravel</span><span class="p">()</span> <span class="k">for</span> <span class="n">g</span> <span class="ow">in</span> <span class="n">np</span><span class="o">.</span><span class="n">indices</span><span class="p">((</span><span class="n">r_l</span><span class="p">,</span> <span class="n">n_k</span><span class="p">,</span> <span class="n">r_r</span><span class="p">)))</span>
+        <span class="n">rows</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">hstack</span><span class="p">([</span><span class="n">left</span><span class="p">[</span><span class="n">k</span><span class="p">][</span><span class="n">il</span><span class="p">],</span> <span class="n">ik</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">],</span> <span class="n">right</span><span class="p">[</span><span class="n">k</span><span class="p">][</span><span class="n">ir</span><span class="p">]])</span>
+        <span class="k">return</span> <span class="n">evaluate</span><span class="p">(</span><span class="n">rows</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">r_l</span><span class="p">,</span> <span class="n">n_k</span><span class="p">,</span> <span class="n">r_r</span><span class="p">)</span>
+
+    <span class="c1"># left[k] holds indices for the modes before k, right[k] for the modes after it</span>
+    <span class="n">extra</span> <span class="o">=</span> <span class="mi">3</span>
+    <span class="n">left</span> <span class="o">=</span> <span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">int</span><span class="p">)</span> <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">d</span><span class="p">)]</span>
+    <span class="n">right</span> <span class="o">=</span> <span class="p">[</span><span class="n">random_indices</span><span class="p">(</span><span class="n">extra</span><span class="p">,</span> <span class="n">k</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">d</span><span class="p">)]</span>
+
+    <span class="n">test_points</span> <span class="o">=</span> <span class="n">random_indices</span><span class="p">(</span><span class="mi">200</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+    <span class="n">test_values</span> <span class="o">=</span> <span class="n">evaluate</span><span class="p">(</span><span class="n">test_points</span><span class="p">)</span>
+    <span class="n">scale</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">test_values</span><span class="p">))</span> <span class="ow">or</span> <span class="mf">1.0</span>
+
+    <span class="n">tol</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mf">0.1</span> <span class="o">*</span> <span class="n">eps</span><span class="p">,</span> <span class="mf">1e-14</span><span class="p">)</span>
+    <span class="n">best</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">best_error</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span>
+
+    <span class="k">for</span> <span class="n">sweep</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="n">n_sweeps</span><span class="p">,</span> <span class="mi">1</span><span class="p">)):</span>
+        <span class="n">cores</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">d</span> <span class="o">-</span> <span class="mi">1</span><span class="p">):</span>
+            <span class="n">C</span> <span class="o">=</span> <span class="n">block</span><span class="p">(</span><span class="n">k</span><span class="p">)</span>
+            <span class="n">rows</span><span class="p">,</span> <span class="n">core</span> <span class="o">=</span> <span class="n">_interpolate_rows</span><span class="p">(</span><span class="n">C</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">C</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">2</span><span class="p">]),</span> <span class="n">tol</span><span class="p">,</span> <span class="n">max_rank</span><span class="p">)</span>
+            <span class="n">cores</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">core</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">C</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">C</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="o">-</span><span class="mi">1</span><span class="p">))</span>
+            <span class="n">il</span><span class="p">,</span> <span class="n">ik</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">divmod</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">shape</span><span class="p">[</span><span class="n">k</span><span class="p">])</span>
+            <span class="n">left</span><span class="p">[</span><span class="n">k</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">hstack</span><span class="p">([</span><span class="n">left</span><span class="p">[</span><span class="n">k</span><span class="p">][</span><span class="n">il</span><span class="p">],</span> <span class="n">ik</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]])</span>
+        <span class="n">cores</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">block</span><span class="p">(</span><span class="n">d</span> <span class="o">-</span> <span class="mi">1</span><span class="p">))</span>
+
+        <span class="n">found</span> <span class="o">=</span> <span class="n">cores</span><span class="p">[</span><span class="mi">0</span><span class="p">][:,</span> <span class="n">test_points</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">],</span> <span class="p">:]</span>
+        <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">d</span><span class="p">):</span>
+            <span class="n">found</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">einsum</span><span class="p">(</span><span class="s2">"amr,rms-&gt;ams"</span><span class="p">,</span> <span class="n">found</span><span class="p">,</span> <span class="n">cores</span><span class="p">[</span><span class="n">k</span><span class="p">][:,</span> <span class="n">test_points</span><span class="p">[:,</span> <span class="n">k</span><span class="p">],</span> <span class="p">:])</span>
+        <span class="n">error</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">found</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="p">:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">-</span> <span class="n">test_values</span><span class="p">))</span> <span class="o">/</span> <span class="n">scale</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">best</span> <span class="ow">or</span> <span class="n">error</span> <span class="o">&lt;</span> <span class="n">best_error</span><span class="p">:</span>
+            <span class="n">best</span><span class="p">,</span> <span class="n">best_error</span> <span class="o">=</span> <span class="n">cores</span><span class="p">,</span> <span class="n">error</span>
+        <span class="k">if</span> <span class="n">best_error</span> <span class="o">&lt;=</span> <span class="n">eps</span> <span class="ow">or</span> <span class="n">sweep</span> <span class="o">==</span> <span class="n">n_sweeps</span> <span class="o">-</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="k">break</span>
+
+        <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">d</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">):</span>
+            <span class="n">C</span> <span class="o">=</span> <span class="n">block</span><span class="p">(</span><span class="n">k</span><span class="p">)</span>
+            <span class="n">columns</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">_interpolate_rows</span><span class="p">(</span><span class="n">C</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">C</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">T</span><span class="p">,</span> <span class="n">tol</span><span class="p">,</span> <span class="n">max_rank</span><span class="p">)</span>
+            <span class="n">ik</span><span class="p">,</span> <span class="n">ir</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">divmod</span><span class="p">(</span><span class="n">columns</span><span class="p">,</span> <span class="n">C</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">2</span><span class="p">])</span>
+            <span class="n">chosen</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">hstack</span><span class="p">([</span><span class="n">ik</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">],</span> <span class="n">right</span><span class="p">[</span><span class="n">k</span><span class="p">][</span><span class="n">ir</span><span class="p">]])</span>
+            <span class="n">right</span><span class="p">[</span><span class="n">k</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">vstack</span><span class="p">([</span><span class="n">chosen</span><span class="p">,</span> <span class="n">random_indices</span><span class="p">(</span><span class="n">extra</span><span class="p">,</span> <span class="n">k</span><span class="p">)])</span>
+
+    <span class="k">return</span> <span class="n">best</span></div>
+
+</pre></div>
+
+          </div>
+          
+        </div>
+      </div>
+    <div class="clearer"></div>
+  </div>
+    <div class="footer">
+      &#169;2026, Raswanthkrishna M.
+      
+      |
+      Powered by <a href="https://www.sphinx-doc.org/">Sphinx 9.0.4</a>
+      &amp; <a href="https://alabaster.readthedocs.io">Alabaster 1.0.0</a>
+      
+    </div>
+
+    
+    <a href="https://github.com/raswanthmalai19/TensorQuantLib" class="github">
+        <img src="../../../_static/github-banner.svg" alt="Fork me on GitHub" class="github"/>
+    </a>
+    
+
+    
+  </body>
+</html>

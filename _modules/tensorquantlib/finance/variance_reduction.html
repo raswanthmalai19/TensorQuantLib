@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+
+<html lang="en" data-content_root="../../../">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>tensorquantlib.finance.variance_reduction &#8212; TensorQuantLib 0.3.1 documentation</title>
+    <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=5ecbeea2" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/basic.css?v=b08954a9" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/alabaster.css?v=f6a572b4" />
+    <script src="../../../_static/documentation_options.js?v=4621528c"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" />
+   
+  <link rel="stylesheet" href="../../../_static/custom.css" type="text/css" />
+  
+
+  
+  
+
+  </head><body>
+  <div class="document">
+    
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
+        <div class="sphinxsidebarwrapper">
+<h1 class="logo"><a href="../../../index.html">TensorQuantLib</a></h1>
+
+
+
+<p class="blurb">Options pricing with autodiff and tensor trains</p>
+
+
+
+
+<p>
+<iframe src="https://ghbtns.com/github-btn.html?user=raswanthmalai19&repo=TensorQuantLib&type=watch&count=true&size=large&v=2"
+  allowtransparency="true" frameborder="0" scrolling="0" width="200px" height="35px"></iframe>
+</p>
+
+
+
+
+
+
+<search id="searchbox" style="display: none" role="search">
+    <div class="searchformwrapper">
+    <form class="search" action="../../../search.html" method="get">
+      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Search"/>
+      <input type="submit" value="Go" />
+    </form>
+    </div>
+</search>
+<script>document.getElementById('searchbox').style.display = "block"</script><h3>Navigation</h3>
+<p class="caption" role="heading"><span class="caption-text">Contents</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../quickstart.html">Quickstart</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../performance.html">Performance</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api.html">API Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../theory.html">Theory &amp; Background</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../limitations.html">Limitations</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../changelog.html">Changelog</a></li>
+</ul>
+
+<div class="relations">
+<h3>Related Topics</h3>
+<ul>
+  <li><a href="../../../index.html">Documentation overview</a><ul>
+  <li><a href="../../index.html">Module code</a><ul>
+  </ul></li>
+  </ul></li>
+</ul>
+</div>
+
+
+
+
+
+
+
+
+        </div>
+      </div>
+      <div class="documentwrapper">
+        <div class="bodywrapper">
+          
+
+          <div class="body" role="main">
+            
+  <h1>Source code for tensorquantlib.finance.variance_reduction</h1><div class="highlight"><pre>
+<span></span><span class="sd">"""</span>
+<span class="sd">Variance reduction techniques for Monte Carlo option pricing.</span>
+
+<span class="sd">This module provides drop-in variance-reduced Monte Carlo pricers</span>
+<span class="sd">that remain compatible with the rest of TensorQuantLib.</span>
+
+<span class="sd">Techniques:</span>
+<span class="sd">    - Antithetic variates         (pairs every path with its mirror image)</span>
+<span class="sd">    - Control variates            (using geometric average as control for arithmetic Asian)</span>
+<span class="sd">    - Quasi-Monte Carlo (Sobol)   (faster convergence with low-discrepancy sequences)</span>
+<span class="sd">    - Importance sampling         (shift drift to reduce rare-event variance)</span>
+<span class="sd">    - Stratified sampling         (Gaussian stratification via quantile transform)</span>
+
+<span class="sd">Each function takes the same arguments as the standard Monte Carlo pricers.</span>
+<span class="sd">The standard errors measure the spread of the estimate itself, so they show</span>
+<span class="sd">how much a technique really helps.</span>
+
+<span class="sd">References:</span>
+<span class="sd">    Glasserman, P. (2003). Monte Carlo Methods in Financial Engineering. Springer.</span>
+<span class="sd">    Joe, S. &amp; Kuo, F.Y. (2008). Constructing Sobol sequences with better two-dimensional projections.</span>
+<span class="sd">    SIAM J. Sci. Comput. 30(5), 2635-2654.</span>
+<span class="sd">"""</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">itertools</span><span class="w"> </span><span class="kn">import</span> <span class="n">pairwise</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Union</span><span class="p">,</span> <span class="n">cast</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">scipy.stats</span><span class="w"> </span><span class="kn">import</span> <span class="n">norm</span><span class="p">,</span> <span class="n">qmc</span>
+
+<span class="c1"># ------------------------------------------------------------------ #</span>
+<span class="c1"># Antithetic variates — European Black-Scholes</span>
+<span class="c1"># ------------------------------------------------------------------ #</span>
+
+
+<div class="viewcode-block" id="bs_price_antithetic">
+<a class="viewcode-back" href="../../../api.html#tensorquantlib.finance.variance_reduction.bs_price_antithetic">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">bs_price_antithetic</span><span class="p">(</span>
+    <span class="n">S</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">K</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">T</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">r</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">sigma</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">q</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span>
+    <span class="n">option_type</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"call"</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">n_paths</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">100_000</span><span class="p">,</span>
+    <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">return_stderr</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Union</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""European option price via MC with antithetic variates.</span>
+
+<span class="sd">    Every draw z is used together with -z. When the payoff moves one way in z,</span>
+<span class="sd">    as a call or a put does, the errors of the two partly cancel. The gain is</span>
+<span class="sd">    largest in the money and small far out of it.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        S, K, T, r, sigma, q, option_type: Standard Black-Scholes parameters.</span>
+<span class="sd">        n_paths: Total number of paths, rounded down to an even number.</span>
+<span class="sd">        seed: Random seed.</span>
+<span class="sd">        return_stderr: If True, return (price, stderr).</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Price, or (price, stderr).</span>
+
+<span class="sd">    Example:</span>
+<span class="sd">        &gt;&gt;&gt; p = bs_price_antithetic(100, 100, 1.0, 0.05, 0.2, seed=42)</span>
+<span class="sd">        &gt;&gt;&gt; 9.0 &lt; p &lt; 12.0</span>
+<span class="sd">        True</span>
+<span class="sd">    """</span>
+    <span class="n">half</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">n_paths</span> <span class="o">//</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span>
+    <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
+    <span class="n">z</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">standard_normal</span><span class="p">(</span><span class="n">half</span><span class="p">)</span>
+    <span class="n">z_full</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">z</span><span class="p">,</span> <span class="o">-</span><span class="n">z</span><span class="p">])</span>
+
+    <span class="n">S_T</span> <span class="o">=</span> <span class="n">S</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">((</span><span class="n">r</span> <span class="o">-</span> <span class="n">q</span> <span class="o">-</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="n">sigma</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span> <span class="o">*</span> <span class="n">T</span> <span class="o">+</span> <span class="n">sigma</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">T</span><span class="p">)</span> <span class="o">*</span> <span class="n">z_full</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">option_type</span> <span class="o">==</span> <span class="s2">"call"</span><span class="p">:</span>
+        <span class="n">payoffs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">S_T</span> <span class="o">-</span> <span class="n">K</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">payoffs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">K</span> <span class="o">-</span> <span class="n">S_T</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
+
+    <span class="n">discount</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="o">-</span><span class="n">r</span> <span class="o">*</span> <span class="n">T</span><span class="p">)</span>
+    <span class="c1"># z and -z are not independent, so the error comes from the average of each pair</span>
+    <span class="n">pairs</span> <span class="o">=</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="p">(</span><span class="n">payoffs</span><span class="p">[:</span><span class="n">half</span><span class="p">]</span> <span class="o">+</span> <span class="n">payoffs</span><span class="p">[</span><span class="n">half</span><span class="p">:])</span>
+    <span class="n">price</span> <span class="o">=</span> <span class="n">discount</span> <span class="o">*</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">pairs</span><span class="p">))</span>
+    <span class="n">stderr</span> <span class="o">=</span> <span class="n">discount</span> <span class="o">*</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">std</span><span class="p">(</span><span class="n">pairs</span><span class="p">,</span> <span class="n">ddof</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">half</span><span class="p">))</span>
+
+    <span class="k">return</span> <span class="p">(</span><span class="n">price</span><span class="p">,</span> <span class="n">stderr</span><span class="p">)</span> <span class="k">if</span> <span class="n">return_stderr</span> <span class="k">else</span> <span class="n">price</span></div>
+
+
+
+<span class="c1"># ------------------------------------------------------------------ #</span>
+<span class="c1"># Control variates — Asian option (geometric as control)</span>
+<span class="c1"># ------------------------------------------------------------------ #</span>
+
+
+<div class="viewcode-block" id="asian_price_cv">
+<a class="viewcode-back" href="../../../api.html#tensorquantlib.finance.variance_reduction.asian_price_cv">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">asian_price_cv</span><span class="p">(</span>
+    <span class="n">S</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">K</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">T</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">r</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">sigma</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">q</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span>
+    <span class="n">option_type</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"call"</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">n_paths</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">100_000</span><span class="p">,</span>
+    <span class="n">n_steps</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">252</span><span class="p">,</span>
+    <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">return_stderr</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Union</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""Asian arithmetic-average option with geometric control variate.</span>
+
+<span class="sd">    The geometric average over the same dates has a closed-form price and moves</span>
+<span class="sd">    almost exactly with the arithmetic one, so it removes most of the noise.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        S, K, T, r, sigma, q, option_type: Option parameters.</span>
+<span class="sd">        n_paths: MC paths.</span>
+<span class="sd">        n_steps: Time steps for averaging.</span>
+<span class="sd">        seed: Random seed.</span>
+<span class="sd">        return_stderr: Return (price, stderr) tuple.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Asian option price (control-variate-adjusted), or (price, stderr).</span>
+
+<span class="sd">    Example:</span>
+<span class="sd">        &gt;&gt;&gt; p = asian_price_cv(100, 100, 1.0, 0.05, 0.2, seed=42)</span>
+<span class="sd">        &gt;&gt;&gt; 5.0 &lt; p &lt; 12.0</span>
+<span class="sd">        True</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">tensorquantlib.finance.exotics</span><span class="w"> </span><span class="kn">import</span> <span class="n">asian_geometric_price</span>
+
+    <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
+    <span class="n">dt</span> <span class="o">=</span> <span class="n">T</span> <span class="o">/</span> <span class="n">n_steps</span>
+    <span class="n">z</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">standard_normal</span><span class="p">((</span><span class="n">n_steps</span><span class="p">,</span> <span class="n">n_paths</span><span class="p">))</span>
+    <span class="n">log_increments</span> <span class="o">=</span> <span class="p">(</span><span class="n">r</span> <span class="o">-</span> <span class="n">q</span> <span class="o">-</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="n">sigma</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span> <span class="o">*</span> <span class="n">dt</span> <span class="o">+</span> <span class="n">sigma</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">dt</span><span class="p">)</span> <span class="o">*</span> <span class="n">z</span>
+    <span class="n">S_paths</span> <span class="o">=</span> <span class="n">S</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">vstack</span><span class="p">([</span><span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">n_paths</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">cumsum</span><span class="p">(</span><span class="n">log_increments</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)]))</span>
+    <span class="n">obs</span> <span class="o">=</span> <span class="n">S_paths</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span>  <span class="c1"># exclude S_0</span>
+
+    <span class="n">arith_avg</span> <span class="o">=</span> <span class="n">obs</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+    <span class="n">geo_avg</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">obs</span><span class="p">)</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">))</span>
+
+    <span class="k">if</span> <span class="n">option_type</span> <span class="o">==</span> <span class="s2">"call"</span><span class="p">:</span>
+        <span class="n">arith_payoffs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">arith_avg</span> <span class="o">-</span> <span class="n">K</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
+        <span class="n">geo_payoffs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">geo_avg</span> <span class="o">-</span> <span class="n">K</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">arith_payoffs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">K</span> <span class="o">-</span> <span class="n">arith_avg</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
+        <span class="n">geo_payoffs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">K</span> <span class="o">-</span> <span class="n">geo_avg</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
+
+    <span class="n">discount</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="o">-</span><span class="n">r</span> <span class="o">*</span> <span class="n">T</span><span class="p">)</span>
+    <span class="c1"># The control has to be averaged on the same dates as the simulation</span>
+    <span class="n">geo_price_analytic</span> <span class="o">=</span> <span class="n">asian_geometric_price</span><span class="p">(</span><span class="n">S</span><span class="p">,</span> <span class="n">K</span><span class="p">,</span> <span class="n">T</span><span class="p">,</span> <span class="n">r</span><span class="p">,</span> <span class="n">sigma</span><span class="p">,</span> <span class="n">q</span><span class="p">,</span> <span class="n">option_type</span><span class="p">,</span> <span class="n">n_steps</span><span class="o">=</span><span class="n">n_steps</span><span class="p">)</span>
+
+    <span class="c1"># Optimal control variate coefficient: cov(arith, geo) / var(geo)</span>
+    <span class="n">cov_matrix</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">cov</span><span class="p">(</span><span class="n">arith_payoffs</span><span class="p">,</span> <span class="n">geo_payoffs</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">cov_matrix</span><span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mf">1e-12</span><span class="p">:</span>
+        <span class="n">c_star</span> <span class="o">=</span> <span class="o">-</span><span class="n">cov_matrix</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">]</span> <span class="o">/</span> <span class="n">cov_matrix</span><span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">]</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">c_star</span> <span class="o">=</span> <span class="mf">0.0</span>
+
+    <span class="n">cv_payoffs</span> <span class="o">=</span> <span class="n">arith_payoffs</span> <span class="o">+</span> <span class="n">c_star</span> <span class="o">*</span> <span class="p">(</span><span class="n">geo_payoffs</span> <span class="o">-</span> <span class="nb">float</span><span class="p">(</span><span class="n">geo_price_analytic</span> <span class="o">/</span> <span class="n">discount</span><span class="p">))</span>
+    <span class="n">price</span> <span class="o">=</span> <span class="n">discount</span> <span class="o">*</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">cv_payoffs</span><span class="p">))</span>
+    <span class="n">stderr</span> <span class="o">=</span> <span class="n">discount</span> <span class="o">*</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">std</span><span class="p">(</span><span class="n">cv_payoffs</span><span class="p">)</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">n_paths</span><span class="p">))</span>
+
+    <span class="k">return</span> <span class="p">(</span><span class="n">price</span><span class="p">,</span> <span class="n">stderr</span><span class="p">)</span> <span class="k">if</span> <span class="n">return_stderr</span> <span class="k">else</span> <span class="n">price</span></div>
+
+
+
+<span class="c1"># ------------------------------------------------------------------ #</span>
+<span class="c1"># Quasi-Monte Carlo — Sobol sequence</span>
+<span class="c1"># ------------------------------------------------------------------ #</span>
+
+
+<div class="viewcode-block" id="bs_price_qmc">
+<a class="viewcode-back" href="../../../api.html#tensorquantlib.finance.variance_reduction.bs_price_qmc">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">bs_price_qmc</span><span class="p">(</span>
+    <span class="n">S</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">K</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">T</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">r</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">sigma</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">q</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span>
+    <span class="n">option_type</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"call"</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">n_paths</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">65_536</span><span class="p">,</span>  <span class="c1"># power of 2 recommended for Sobol</span>
+    <span class="n">scramble</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">return_stderr</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Union</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""European option price via Quasi-Monte Carlo (1-D Sobol sequence).</span>
+
+<span class="sd">    Low-discrepancy sequences converge at close to O(1/N), against</span>
+<span class="sd">    O(1/sqrt(N)) for pseudo-random numbers.</span>
+
+<span class="sd">    The points of one sequence are not independent, so their spread says nothing</span>
+<span class="sd">    about the error. The standard error is the spread of the price over 16</span>
+<span class="sd">    independent scrambles instead.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        S, K, T, r, sigma, q, option_type: Black-Scholes parameters.</span>
+<span class="sd">        n_paths: Number of QMC samples (ideally a power of 2).</span>
+<span class="sd">        scramble: Use Owen scrambling (recommended, better uniformity).</span>
+<span class="sd">        seed: Scrambling seed.</span>
+<span class="sd">        return_stderr: Return (price, stderr).</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Price, or (price, stderr).</span>
+
+<span class="sd">    Example:</span>
+<span class="sd">        &gt;&gt;&gt; p = bs_price_qmc(100, 100, 1.0, 0.05, 0.2, seed=42)</span>
+<span class="sd">        &gt;&gt;&gt; 9.0 &lt; p &lt; 12.0</span>
+<span class="sd">        True</span>
+<span class="sd">    """</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_price</span><span class="p">(</span><span class="n">scrambled</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span> <span class="n">scramble_seed</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+        <span class="n">sampler</span> <span class="o">=</span> <span class="n">qmc</span><span class="o">.</span><span class="n">Sobol</span><span class="p">(</span><span class="n">d</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">scramble</span><span class="o">=</span><span class="n">scrambled</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="n">scramble_seed</span><span class="p">)</span>
+        <span class="n">u</span> <span class="o">=</span> <span class="n">sampler</span><span class="o">.</span><span class="n">random</span><span class="p">(</span><span class="n">n_paths</span><span class="p">)</span><span class="o">.</span><span class="n">flatten</span><span class="p">()</span>
+        <span class="n">z</span> <span class="o">=</span> <span class="n">norm</span><span class="o">.</span><span class="n">ppf</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">u</span><span class="p">,</span> <span class="mf">1e-10</span><span class="p">,</span> <span class="mi">1</span> <span class="o">-</span> <span class="mf">1e-10</span><span class="p">))</span>
+        <span class="n">S_T</span> <span class="o">=</span> <span class="n">S</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">((</span><span class="n">r</span> <span class="o">-</span> <span class="n">q</span> <span class="o">-</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="n">sigma</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span> <span class="o">*</span> <span class="n">T</span> <span class="o">+</span> <span class="n">sigma</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">T</span><span class="p">)</span> <span class="o">*</span> <span class="n">z</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">option_type</span> <span class="o">==</span> <span class="s2">"call"</span><span class="p">:</span>
+            <span class="n">payoffs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">S_T</span> <span class="o">-</span> <span class="n">K</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">payoffs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">K</span> <span class="o">-</span> <span class="n">S_T</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
+        <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="o">-</span><span class="n">r</span> <span class="o">*</span> <span class="n">T</span><span class="p">)</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">payoffs</span><span class="p">))</span>
+
+    <span class="n">price</span> <span class="o">=</span> <span class="n">_price</span><span class="p">(</span><span class="n">scramble</span><span class="p">,</span> <span class="n">seed</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">return_stderr</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">price</span>
+
+    <span class="n">seeds</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">SeedSequence</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span><span class="o">.</span><span class="n">generate_state</span><span class="p">(</span><span class="mi">16</span><span class="p">)</span>
+    <span class="n">stderr</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">std</span><span class="p">([</span><span class="n">_price</span><span class="p">(</span><span class="kc">True</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">s</span><span class="p">))</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">seeds</span><span class="p">],</span> <span class="n">ddof</span><span class="o">=</span><span class="mi">1</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">price</span><span class="p">,</span> <span class="n">stderr</span></div>
+
+
+
+<span class="c1"># ------------------------------------------------------------------ #</span>
+<span class="c1"># Importance sampling — OTM options</span>
+<span class="c1"># ------------------------------------------------------------------ #</span>
+
+
+<div class="viewcode-block" id="bs_price_importance">
+<a class="viewcode-back" href="../../../api.html#tensorquantlib.finance.variance_reduction.bs_price_importance">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">bs_price_importance</span><span class="p">(</span>
+    <span class="n">S</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">K</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">T</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">r</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">sigma</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">q</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span>
+    <span class="n">option_type</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"call"</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">n_paths</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">100_000</span><span class="p">,</span>
+    <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">return_stderr</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Union</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""European option price via importance sampling.</span>
+
+<span class="sd">    Shifts the sampling distribution to centre around the region where</span>
+<span class="sd">    the option pays off. Particularly effective for deep OTM options</span>
+<span class="sd">    where crude MC needs huge N.</span>
+
+<span class="sd">    The shift puts the median of S_T at the strike:</span>
+<span class="sd">    mu* = (log(K/S) - (r - q - sigma^2/2) * T) / (sigma * sqrt(T))</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        S, K, T, r, sigma, q, option_type: Standard parameters.</span>
+<span class="sd">        n_paths: Number of paths.</span>
+<span class="sd">        seed: Random seed.</span>
+<span class="sd">        return_stderr: Return (price, stderr).</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Price, or (price, stderr).</span>
+
+<span class="sd">    Example:</span>
+<span class="sd">        &gt;&gt;&gt; p = bs_price_importance(100, 100, 1.0, 0.05, 0.2, seed=0)</span>
+<span class="sd">        &gt;&gt;&gt; 9.0 &lt; p &lt; 12.0</span>
+<span class="sd">        True</span>
+<span class="sd">    """</span>
+    <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
+
+    <span class="n">sqrt_T</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">T</span><span class="p">)</span>
+    <span class="n">drift</span> <span class="o">=</span> <span class="p">(</span><span class="n">r</span> <span class="o">-</span> <span class="n">q</span> <span class="o">-</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="n">sigma</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span> <span class="o">*</span> <span class="n">T</span>
+
+    <span class="c1"># Move the Brownian motion so that the median of S_T is K, for calls and puts alike.</span>
+    <span class="c1"># Under the shifted measure Q̃, we draw  W̃ ~ N(mu_star, 1)  ↔  draw z~N(0,1),</span>
+    <span class="c1"># set W̃ = z + mu_star.  Then S_T = S * exp(drift + sigma*sqrt_T*(z+mu_star)).</span>
+    <span class="c1"># Radon-Nikodym derivative dP/dQ̃ = exp(-mu_star*z - 0.5*mu_star^2).</span>
+    <span class="n">mu_star</span> <span class="o">=</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">K</span> <span class="o">/</span> <span class="n">S</span><span class="p">)</span> <span class="o">-</span> <span class="n">drift</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="n">sigma</span> <span class="o">*</span> <span class="n">sqrt_T</span><span class="p">)</span>
+
+    <span class="n">z</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">standard_normal</span><span class="p">(</span><span class="n">n_paths</span><span class="p">)</span>  <span class="c1"># z ~ N(0,1) under Q̃</span>
+    <span class="n">W_tilde</span> <span class="o">=</span> <span class="n">z</span> <span class="o">+</span> <span class="n">mu_star</span>  <span class="c1"># shifted Brownian increment</span>
+    <span class="n">S_T</span> <span class="o">=</span> <span class="n">S</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="n">drift</span> <span class="o">+</span> <span class="n">sigma</span> <span class="o">*</span> <span class="n">sqrt_T</span> <span class="o">*</span> <span class="n">W_tilde</span><span class="p">)</span>
+
+    <span class="c1"># Likelihood ratio  dP/dQ̃  (original measure / importance measure)</span>
+    <span class="n">lr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="o">-</span><span class="n">mu_star</span> <span class="o">*</span> <span class="n">z</span> <span class="o">-</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="n">mu_star</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">option_type</span> <span class="o">==</span> <span class="s2">"call"</span><span class="p">:</span>
+        <span class="n">payoffs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">S_T</span> <span class="o">-</span> <span class="n">K</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">payoffs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">K</span> <span class="o">-</span> <span class="n">S_T</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
+
+    <span class="n">weighted</span> <span class="o">=</span> <span class="n">payoffs</span> <span class="o">*</span> <span class="n">lr</span>
+    <span class="n">discount</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="o">-</span><span class="n">r</span> <span class="o">*</span> <span class="n">T</span><span class="p">)</span>
+    <span class="n">price</span> <span class="o">=</span> <span class="n">discount</span> <span class="o">*</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">weighted</span><span class="p">))</span>
+    <span class="n">stderr</span> <span class="o">=</span> <span class="n">discount</span> <span class="o">*</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">std</span><span class="p">(</span><span class="n">weighted</span><span class="p">)</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">n_paths</span><span class="p">))</span>
+
+    <span class="k">return</span> <span class="p">(</span><span class="n">price</span><span class="p">,</span> <span class="n">stderr</span><span class="p">)</span> <span class="k">if</span> <span class="n">return_stderr</span> <span class="k">else</span> <span class="n">price</span></div>
+
+
+
+<span class="c1"># ------------------------------------------------------------------ #</span>
+<span class="c1"># Stratified sampling</span>
+<span class="c1"># ------------------------------------------------------------------ #</span>
+
+
+<div class="viewcode-block" id="bs_price_stratified">
+<a class="viewcode-back" href="../../../api.html#tensorquantlib.finance.variance_reduction.bs_price_stratified">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">bs_price_stratified</span><span class="p">(</span>
+    <span class="n">S</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">K</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">T</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">r</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">sigma</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">q</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span>
+    <span class="n">option_type</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"call"</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">n_paths</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">100_000</span><span class="p">,</span>
+    <span class="n">n_strata</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">100</span><span class="p">,</span>
+    <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">return_stderr</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Union</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""European option price via stratified sampling over the unit interval.</span>
+
+<span class="sd">    Divides [0,1] into n_strata equal strata, draws the same number of uniform</span>
+<span class="sd">    samples from each and maps them through the normal quantile function. This</span>
+<span class="sd">    removes the variance between strata and leaves only the part inside them.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        S, K, T, r, sigma, q, option_type: Parameters.</span>
+<span class="sd">        n_paths: Total paths, rounded down to a multiple of n_strata (at least 2 in each).</span>
+<span class="sd">        n_strata: Number of strata.</span>
+<span class="sd">        seed: Random seed.</span>
+<span class="sd">        return_stderr: Return (price, stderr).</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Price, or (price, stderr).</span>
+
+<span class="sd">    Example:</span>
+<span class="sd">        &gt;&gt;&gt; p = bs_price_stratified(100, 100, 1.0, 0.05, 0.2, seed=0)</span>
+<span class="sd">        &gt;&gt;&gt; 9.0 &lt; p &lt; 12.0</span>
+<span class="sd">        True</span>
+<span class="sd">    """</span>
+    <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
+    <span class="n">paths_per_stratum</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="n">n_paths</span> <span class="o">//</span> <span class="n">n_strata</span><span class="p">)</span>
+
+    <span class="c1"># Stratified uniform samples</span>
+    <span class="n">strata_bounds</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="n">n_strata</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="n">u</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span>
+        <span class="p">[</span><span class="n">rng</span><span class="o">.</span><span class="n">uniform</span><span class="p">(</span><span class="n">lo</span><span class="p">,</span> <span class="n">hi</span><span class="p">,</span> <span class="n">paths_per_stratum</span><span class="p">)</span> <span class="k">for</span> <span class="n">lo</span><span class="p">,</span> <span class="n">hi</span> <span class="ow">in</span> <span class="n">pairwise</span><span class="p">(</span><span class="n">strata_bounds</span><span class="p">)]</span>
+    <span class="p">)</span>
+    <span class="n">z</span> <span class="o">=</span> <span class="n">norm</span><span class="o">.</span><span class="n">ppf</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">u</span><span class="p">,</span> <span class="mf">1e-10</span><span class="p">,</span> <span class="mi">1</span> <span class="o">-</span> <span class="mf">1e-10</span><span class="p">))</span>
+
+    <span class="n">S_T</span> <span class="o">=</span> <span class="n">S</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">((</span><span class="n">r</span> <span class="o">-</span> <span class="n">q</span> <span class="o">-</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="n">sigma</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span> <span class="o">*</span> <span class="n">T</span> <span class="o">+</span> <span class="n">sigma</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">T</span><span class="p">)</span> <span class="o">*</span> <span class="n">z</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">option_type</span> <span class="o">==</span> <span class="s2">"call"</span><span class="p">:</span>
+        <span class="n">payoffs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">S_T</span> <span class="o">-</span> <span class="n">K</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">payoffs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">K</span> <span class="o">-</span> <span class="n">S_T</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
+
+    <span class="n">discount</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="o">-</span><span class="n">r</span> <span class="o">*</span> <span class="n">T</span><span class="p">)</span>
+    <span class="n">price</span> <span class="o">=</span> <span class="n">discount</span> <span class="o">*</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">payoffs</span><span class="p">))</span>
+    <span class="c1"># Only the variance inside each stratum is left</span>
+    <span class="n">within</span> <span class="o">=</span> <span class="n">payoffs</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">n_strata</span><span class="p">,</span> <span class="n">paths_per_stratum</span><span class="p">)</span><span class="o">.</span><span class="n">var</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">ddof</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+    <span class="n">stderr</span> <span class="o">=</span> <span class="n">discount</span> <span class="o">*</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">within</span><span class="p">)</span> <span class="o">/</span> <span class="n">paths_per_stratum</span><span class="p">)</span> <span class="o">/</span> <span class="n">n_strata</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="p">(</span><span class="n">price</span><span class="p">,</span> <span class="n">stderr</span><span class="p">)</span> <span class="k">if</span> <span class="n">return_stderr</span> <span class="k">else</span> <span class="n">price</span></div>
+
+
+
+<span class="c1"># ------------------------------------------------------------------ #</span>
+<span class="c1"># Variance reduction comparison utility</span>
+<span class="c1"># ------------------------------------------------------------------ #</span>
+
+
+<div class="viewcode-block" id="compare_variance_reduction">
+<a class="viewcode-back" href="../../../api.html#tensorquantlib.finance.variance_reduction.compare_variance_reduction">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">compare_variance_reduction</span><span class="p">(</span>
+    <span class="n">S</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">K</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">T</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">r</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">sigma</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">q</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span>
+    <span class="n">option_type</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"call"</span><span class="p">,</span>
+    <span class="n">n_paths</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">50_000</span><span class="p">,</span>
+    <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">42</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""Compare all variance reduction methods for a European option.</span>
+
+<span class="sd">    Returns a dict mapping method name -&gt; {'price': ..., 'stderr': ..., 'vr_ratio': ...}</span>
+<span class="sd">    where vr_ratio = stderr_crude_mc / stderr_method (higher is better).</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        S, K, T, r, sigma, q, option_type: Black-Scholes parameters.</span>
+<span class="sd">        n_paths: Paths used for each method.</span>
+<span class="sd">        seed: Random seed.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Dictionary of results per method.</span>
+
+<span class="sd">    Example:</span>
+<span class="sd">        &gt;&gt;&gt; results = compare_variance_reduction(100, 100, 1.0, 0.05, 0.2, seed=0)</span>
+<span class="sd">        &gt;&gt;&gt; 'crude_mc' in results and 'antithetic' in results</span>
+<span class="sd">        True</span>
+<span class="sd">    """</span>
+
+    <span class="c1"># Crude MC reference</span>
+    <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
+    <span class="n">z</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">standard_normal</span><span class="p">(</span><span class="n">n_paths</span><span class="p">)</span>
+    <span class="n">S_T</span> <span class="o">=</span> <span class="n">S</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">((</span><span class="n">r</span> <span class="o">-</span> <span class="n">q</span> <span class="o">-</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="n">sigma</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span> <span class="o">*</span> <span class="n">T</span> <span class="o">+</span> <span class="n">sigma</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">T</span><span class="p">)</span> <span class="o">*</span> <span class="n">z</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">option_type</span> <span class="o">==</span> <span class="s2">"call"</span><span class="p">:</span>
+        <span class="n">pf</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">S_T</span> <span class="o">-</span> <span class="n">K</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">pf</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">K</span> <span class="o">-</span> <span class="n">S_T</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
+    <span class="n">d</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="o">-</span><span class="n">r</span> <span class="o">*</span> <span class="n">T</span><span class="p">)</span>
+    <span class="n">crude_price</span> <span class="o">=</span> <span class="n">d</span> <span class="o">*</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">pf</span><span class="p">))</span>
+    <span class="n">crude_stderr</span> <span class="o">=</span> <span class="n">d</span> <span class="o">*</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">std</span><span class="p">(</span><span class="n">pf</span><span class="p">)</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">n_paths</span><span class="p">))</span>
+
+    <span class="n">methods</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="n">methods</span><span class="p">[</span><span class="s2">"crude_mc"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"price"</span><span class="p">:</span> <span class="n">crude_price</span><span class="p">,</span> <span class="s2">"stderr"</span><span class="p">:</span> <span class="n">crude_stderr</span><span class="p">,</span> <span class="s2">"vr_ratio"</span><span class="p">:</span> <span class="mf">1.0</span><span class="p">}</span>
+
+    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">fn</span> <span class="ow">in</span> <span class="p">[</span>
+        <span class="p">(</span><span class="s2">"antithetic"</span><span class="p">,</span> <span class="n">bs_price_antithetic</span><span class="p">),</span>
+        <span class="p">(</span><span class="s2">"qmc_sobol"</span><span class="p">,</span> <span class="n">bs_price_qmc</span><span class="p">),</span>
+        <span class="p">(</span><span class="s2">"importance_sampling"</span><span class="p">,</span> <span class="n">bs_price_importance</span><span class="p">),</span>
+        <span class="p">(</span><span class="s2">"stratified"</span><span class="p">,</span> <span class="n">bs_price_stratified</span><span class="p">),</span>
+    <span class="p">]:</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="c1"># Each fn returns (price, stderr) when return_stderr=True; its</span>
+            <span class="c1"># declared return type is the float | tuple union, hence the cast.</span>
+            <span class="n">price</span><span class="p">,</span> <span class="n">stderr</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span>
+                <span class="s2">"tuple[float, float]"</span><span class="p">,</span>
+                <span class="n">fn</span><span class="p">(</span>
+                    <span class="n">S</span><span class="p">,</span>
+                    <span class="n">K</span><span class="p">,</span>
+                    <span class="n">T</span><span class="p">,</span>
+                    <span class="n">r</span><span class="p">,</span>
+                    <span class="n">sigma</span><span class="p">,</span>
+                    <span class="n">q</span><span class="o">=</span><span class="n">q</span><span class="p">,</span>
+                    <span class="n">option_type</span><span class="o">=</span><span class="n">option_type</span><span class="p">,</span>
+                    <span class="n">n_paths</span><span class="o">=</span><span class="n">n_paths</span><span class="p">,</span>
+                    <span class="n">seed</span><span class="o">=</span><span class="n">seed</span><span class="p">,</span>
+                    <span class="n">return_stderr</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                <span class="p">),</span>
+            <span class="p">)</span>
+            <span class="n">vr_ratio</span> <span class="o">=</span> <span class="n">crude_stderr</span> <span class="o">/</span> <span class="n">stderr</span> <span class="k">if</span> <span class="n">stderr</span> <span class="o">&gt;</span> <span class="mf">1e-12</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="s2">"inf"</span><span class="p">)</span>
+            <span class="n">methods</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="s2">"price"</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">price</span><span class="p">),</span>
+                <span class="s2">"stderr"</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">stderr</span><span class="p">),</span>
+                <span class="s2">"vr_ratio"</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">vr_ratio</span><span class="p">),</span>
+            <span class="p">}</span>
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+            <span class="n">methods</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="s2">"price"</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="s2">"nan"</span><span class="p">),</span>
+                <span class="s2">"stderr"</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="s2">"nan"</span><span class="p">),</span>
+                <span class="s2">"vr_ratio"</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="s2">"nan"</span><span class="p">),</span>
+                <span class="c1"># The error entry is intentionally a string in a</span>
+                <span class="c1"># float-valued result dict; callers check for its presence.</span>
+                <span class="s2">"error"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">),</span>  <span class="c1"># type: ignore[dict-item]</span>
+            <span class="p">}</span>
+
+    <span class="k">return</span> <span class="n">methods</span></div>
+
+</pre></div>
+
+          </div>
+          
+        </div>
+      </div>
+    <div class="clearer"></div>
+  </div>
+    <div class="footer">
+      &#169;2026, Raswanthkrishna M.
+      
+      |
+      Powered by <a href="https://www.sphinx-doc.org/">Sphinx 9.0.4</a>
+      &amp; <a href="https://alabaster.readthedocs.io">Alabaster 1.0.0</a>
+      
+    </div>
+
+    
+    <a href="https://github.com/raswanthmalai19/TensorQuantLib" class="github">
+        <img src="../../../_static/github-banner.svg" alt="Fork me on GitHub" class="github"/>
+    </a>
+    
+
+    
+  </body>
+</html>

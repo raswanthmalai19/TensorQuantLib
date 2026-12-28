@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+
+<html lang="en" data-content_root="./">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Limitations &#8212; TensorQuantLib 0.3.1 documentation</title>
+    <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=5ecbeea2" />
+    <link rel="stylesheet" type="text/css" href="_static/basic.css?v=b08954a9" />
+    <link rel="stylesheet" type="text/css" href="_static/alabaster.css?v=f6a572b4" />
+    <script src="_static/documentation_options.js?v=4621528c"></script>
+    <script src="_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="Changelog" href="changelog.html" />
+    <link rel="prev" title="Theory &amp; Background" href="theory.html" />
+   
+  <link rel="stylesheet" href="_static/custom.css" type="text/css" />
+  
+
+  
+  
+
+  </head><body>
+  <div class="document">
+    
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
+        <div class="sphinxsidebarwrapper">
+<h1 class="logo"><a href="index.html">TensorQuantLib</a></h1>
+
+
+
+<p class="blurb">Options pricing with autodiff and tensor trains</p>
+
+
+
+
+<p>
+<iframe src="https://ghbtns.com/github-btn.html?user=raswanthmalai19&repo=TensorQuantLib&type=watch&count=true&size=large&v=2"
+  allowtransparency="true" frameborder="0" scrolling="0" width="200px" height="35px"></iframe>
+</p>
+
+
+
+
+
+
+<search id="searchbox" style="display: none" role="search">
+    <div class="searchformwrapper">
+    <form class="search" action="search.html" method="get">
+      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Search"/>
+      <input type="submit" value="Go" />
+    </form>
+    </div>
+</search>
+<script>document.getElementById('searchbox').style.display = "block"</script><h3>Navigation</h3>
+<p class="caption" role="heading"><span class="caption-text">Contents</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="quickstart.html">Quickstart</a></li>
+<li class="toctree-l1"><a class="reference internal" href="performance.html">Performance</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api.html">API Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="theory.html">Theory &amp; Background</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Limitations</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#tensor-trains">Tensor trains</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#basket-prices">Basket prices</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#models">Models</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#autodiff">Autodiff</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#speed-and-checking">Speed and checking</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="changelog.html">Changelog</a></li>
+</ul>
+
+<div class="relations">
+<h3>Related Topics</h3>
+<ul>
+  <li><a href="index.html">Documentation overview</a><ul>
+      <li>Previous: <a href="theory.html" title="previous chapter">Theory &amp; Background</a></li>
+      <li>Next: <a href="changelog.html" title="next chapter">Changelog</a></li>
+  </ul></li>
+</ul>
+</div>
+
+
+
+
+
+
+
+
+        </div>
+      </div>
+      <div class="documentwrapper">
+        <div class="bodywrapper">
+          
+
+          <div class="body" role="main">
+            
+  <section id="limitations">
+<h1>Limitations<a class="headerlink" href="#limitations" title="Link to this heading">¶</a></h1>
+<p>What this library doesn’t do, and where not to trust its numbers. The same
+list is in <a class="reference external" href="https://github.com/raswanthmalai19/TensorQuantLib/blob/main/LIMITATIONS.md">LIMITATIONS.md</a>.</p>
+<section id="tensor-trains">
+<h2>Tensor trains<a class="headerlink" href="#tensor-trains" title="Link to this heading">¶</a></h2>
+<ul class="simple">
+<li><p><strong>The full grid gets too big after about 5 assets.</strong> <code class="docutils literal notranslate"><span class="pre">from_basket_analytic</span></code>
+and <code class="docutils literal notranslate"><span class="pre">from_basket_mc</span></code> build it first, and it grows as points to the power of
+assets. <code class="docutils literal notranslate"><span class="pre">from_function</span></code> samples the grid with TT-cross instead. It has been
+measured up to 10 assets, but only with a smooth formula.</p></li>
+<li><p><strong>TT-cross estimates its own error.</strong> It stops when 200 random points are
+within <code class="docutils literal notranslate"><span class="pre">eps</span></code> on average, so a corner it never looked at can be worse.</p></li>
+<li><p><strong>Noise doesn’t compress.</strong> A table from a formula shrinks a lot. A table
+where every price is simulated doesn’t, and at <code class="docutils literal notranslate"><span class="pre">eps=1e-3</span></code> it comes out
+larger than it went in.</p></li>
+<li><p><strong>It is slower than a lookup.</strong> If the full table fits in memory, indexing it
+with NumPy is 10 to 20 times faster than reading prices out of the tensor
+train.</p></li>
+<li><p><strong>eps is an average, not a promise.</strong> It bounds the relative error over the
+whole table, so a single price can be further off.</p></li>
+<li><p><strong>Kinks compress badly.</strong> Digital payoffs, barriers near the spot and short
+maturities need higher ranks.</p></li>
+<li><p><strong>The grid is even.</strong> Points aren’t packed closer around the strike, and
+between points the surrogate interpolates in straight lines.</p></li>
+<li><p><strong>Outside the grid you get the edge.</strong> A spot price beyond the range you
+built is moved to the nearest edge without a warning.</p></li>
+<li><p><strong>Greeks are as coarse as the grid.</strong> The surrogate’s delta and gamma are
+differences over one grid cell, so use more points if you need them sharper.</p></li>
+</ul>
+</section>
+<section id="basket-prices">
+<h2>Basket prices<a class="headerlink" href="#basket-prices" title="Link to this heading">¶</a></h2>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">from_basket_analytic</span></code> replaces the basket with one asset that has the same
+mean and variance, and it assumes the assets are <strong>not correlated</strong>. For a
+price you care about use <code class="docutils literal notranslate"><span class="pre">from_basket_mc</span></code> or <code class="docutils literal notranslate"><span class="pre">simulate_basket</span></code>, which
+take a correlation matrix.</p></li>
+<li><p>If the correlation matrix isn’t positive definite, a small value (1e-8) is
+added to its diagonal so the simulation can run. You aren’t told.</p></li>
+</ul>
+</section>
+<section id="models">
+<h2>Models<a class="headerlink" href="#models" title="Link to this heading">¶</a></h2>
+<ul class="simple">
+<li><p>Apart from Heston, the local volatility model and the rate models, volatility
+and rates are constant. There is no term structure.</p></li>
+<li><p>American, arithmetic Asian, cliquet and rainbow prices come from simulation,
+so they carry sampling error. Ask for it with <code class="docutils literal notranslate"><span class="pre">return_stderr=True</span></code> where
+the function has it.</p></li>
+<li><p>The barrier and lookback formulas assume that the price is watched all the
+time. The simulations only look once per step, so the two differ a little: a
+knock-out is worth more in the simulation and a lookback less.</p></li>
+<li><p>Barrier rebates are paid at expiry, also when the option is knocked out
+early.</p></li>
+<li><p>The Longstaff-Schwartz price depends on the number of steps and on the
+polynomial used in the regression.</p></li>
+<li><p>SABR uses Hagan’s approximation, which gets worse for long maturities and
+strikes far from the forward.</p></li>
+<li><p>Market data comes from Yahoo Finance through <code class="docutils literal notranslate"><span class="pre">yfinance</span></code>. It is unofficial
+and can break or be late.</p></li>
+</ul>
+</section>
+<section id="autodiff">
+<h2>Autodiff<a class="headerlink" href="#autodiff" title="Link to this heading">¶</a></h2>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">Tensor</span></code> gives exact first derivatives. Second derivatives come from small
+bumps, so they are approximate and depend on the bump size.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">a</span> <span class="pre">+=</span> <span class="pre">b</span></code> raises an error on a <code class="docutils literal notranslate"><span class="pre">Tensor</span></code>. Write <code class="docutils literal notranslate"><span class="pre">a</span> <span class="pre">=</span> <span class="pre">a</span> <span class="pre">+</span> <span class="pre">b</span></code>.</p></li>
+<li><p>Real numbers in double precision only.</p></li>
+<li><p>Every operation runs in Python as it is called. Nothing is compiled.</p></li>
+</ul>
+</section>
+<section id="speed-and-checking">
+<h2>Speed and checking<a class="headerlink" href="#speed-and-checking" title="Link to this heading">¶</a></h2>
+<ul class="simple">
+<li><p>One CPU thread and no GPU support.</p></li>
+<li><p>There are no published timings for the individual pricers yet.</p></li>
+<li><p>Version 0.3.0 has mistakes that are corrected in 0.3.1. They are listed under
+“Fixed” in the <a class="reference internal" href="changelog.html"><span class="doc">Changelog</span></a>.</p></li>
+<li><p>The tests compare prices with published values, known formulas and separate
+simulations. They don’t yet compare against QuantLib.</p></li>
+<li><p>It is alpha software and hasn’t been used to trade.</p></li>
+</ul>
+</section>
+</section>
+
+
+          </div>
+          
+        </div>
+      </div>
+    <div class="clearer"></div>
+  </div>
+    <div class="footer">
+      &#169;2026, Raswanthkrishna M.
+      
+      |
+      Powered by <a href="https://www.sphinx-doc.org/">Sphinx 9.0.4</a>
+      &amp; <a href="https://alabaster.readthedocs.io">Alabaster 1.0.0</a>
+      
+      |
+      <a href="_sources/limitations.rst.txt"
+          rel="nofollow">Page source</a>
+    </div>
+
+    
+    <a href="https://github.com/raswanthmalai19/TensorQuantLib" class="github">
+        <img src="_static/github-banner.svg" alt="Fork me on GitHub" class="github"/>
+    </a>
+    
+
+    
+  </body>
+</html>
