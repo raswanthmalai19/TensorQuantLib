@@ -8,6 +8,9 @@ dependencies are NumPy and SciPy.
 It is a student project and still alpha. Read :doc:`limitations` before you
 rely on a number from it.
 
+TensorQuantLib is maintained by `Raswanthkrishna M
+<https://raswanthkrishnaportfolio.vercel.app>`_.
+
 .. toctree::
    :maxdepth: 2
    :caption: Contents
